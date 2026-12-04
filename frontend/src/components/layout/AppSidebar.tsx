@@ -14,6 +14,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/modules/auth/auth.store";
 import {
   BarChart3,
   CalendarClock,
@@ -26,7 +27,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAuthStore } from "@/modules/auth/auth.store";
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -36,7 +36,8 @@ export function AppSidebar() {
 
   // Seguridad Lógica strictly manages access, users, and security (no clinical data)
   const isSecurityRole = user?.role === "SEGURIDAD_LOGICA";
-  const canManageUsers = user?.role === "SUPERADMIN" || user?.role === "ADMIN" || isSecurityRole;
+  const canManageUsers =
+    user?.role === "SUPERADMIN" || user?.role === "ADMIN" || isSecurityRole;
 
   const navItems = isSecurityRole
     ? [
@@ -103,7 +104,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar
-      className="border-r border-slate-200 dark:border-slate-900"
+      className="border-r border-slate-900 dark:border-slate-900"
       collapsible="icon"
     >
       <SidebarHeader className="p-4 border-slate-200">
