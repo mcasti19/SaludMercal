@@ -60,6 +60,57 @@ class PatientRequest extends FormRequest
         ];
     }
 
+    public function withValidator(\Illuminate\Validation\Validator $validator): void
+    {
+        $validator->after(function (\Illuminate\Validation\Validator $validator): void {
+            $beneficiaries = $this->input('beneficiaries');
+            if (! is_array($beneficiaries)) {
+                return;
+            }
+
+            foreach ($beneficiaries as $index => $item) {
+                if (! is_array($item) || ! empty($item['_delete'])) {
+                    continue;
+                }
+
+                $relationship = mb_strtolower((string) ($item['relationship'] ?? ''));
+                if (! in_array($relationship, ['hijo', 'hija'], true)) {
+                    continue;
+                }
+
+                $birthDate = $item['birth_date'] ?? null;
+                if (! $birthDate) {
+                    $validator->errors()->add(
+                        "beneficiaries.{$index}.birth_date",
+                        'La fecha de nacimiento es obligatoria para hijos beneficiarios.'
+                    );
+                    continue;
+                }
+
+                try {
+                    $dob = \Carbon\CarbonImmutable::parse($birthDate);
+                } catch (\Throwable) {
+                    continue;
+                }
+
+                if ($dob->isFuture()) {
+                    $validator->errors()->add(
+                        "beneficiaries.{$index}.birth_date",
+                        'La fecha de nacimiento del hijo beneficiario no puede ser futura.'
+                    );
+                    continue;
+                }
+
+                if ($dob->age > 25) {
+                    $validator->errors()->add(
+                        "beneficiaries.{$index}.birth_date",
+                        'Los hijos beneficiarios deben tener una edad máxima de 25 años.'
+                    );
+                }
+            }
+        });
+    }
+
     public function messages(): array
     {
         return ['national_id.regex' => 'The national ID must look like V-12345678.'];

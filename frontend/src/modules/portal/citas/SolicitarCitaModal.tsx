@@ -5,7 +5,9 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import {
   AlertCircle,
+  ArrowRightLeft,
   Calendar as CalendarIcon,
+  CheckCircle2,
   Clock,
   Loader2,
   User,
@@ -17,7 +19,9 @@ import { Controller, useForm } from "react-hook-form";
 
 import {
   ApiBeneficiary,
+  ApiMedicalReferral,
   apiGetDoctorAvailability,
+  apiGetMedicalReferrals,
   apiGetMyPatient,
 } from "@/lib/api";
 import { generarSlotsDisponibles } from "@/lib/date-utils";
@@ -64,6 +68,7 @@ export function SolicitarCitaModal({ open, onClose }: Props) {
     "titular",
   );
   const [beneficiaries, setBeneficiaries] = useState<ApiBeneficiary[]>([]);
+  const [pendingReferrals, setPendingReferrals] = useState<ApiMedicalReferral[]>([]);
 
   const {
     register,
@@ -84,10 +89,82 @@ export function SolicitarCitaModal({ open, onClose }: Props) {
   const watchMedicoId = watch("medicoId");
   const watchFecha = watch("fecha"); // Store as "yyyy-MM-dd"
   const watchHora = watch("hora");
+  const watchBeneficiaryId = watch("beneficiaryId");
+
+  const activeBeneficiaryId =
+    appointmentFor === "familiar"
+      ? watchBeneficiaryId || (beneficiaries[0] ? String(beneficiaries[0].id) : undefined)
+      : undefined;
+
+  const getSpecialtyEligibility = useCallback(
+    (specId: string) => {
+      const spec = especialidades.find((e) => e.id === specId);
+      if (!spec) {
+        return {
+          allowed: false,
+          mode: "none" as const,
+          matchedReferral: undefined,
+        };
+      }
+
+      if (!spec.requiereReferencia) {
+        return {
+          allowed: true,
+          mode: "direct" as const,
+          matchedReferral: undefined,
+        };
+      }
+
+      const matchedReferral = pendingReferrals.find(
+        (r) =>
+          String(r.target_specialty_id) === spec.id &&
+          (activeBeneficiaryId
+            ? String(r.beneficiary_id ?? "") === activeBeneficiaryId
+            : !r.beneficiary_id),
+      );
+      if (matchedReferral) {
+        return {
+          allowed: true,
+          mode: "referral" as const,
+          matchedReferral,
+        };
+      }
+
+      const hasCompletedVisit = citas.some(
+        (c) =>
+          c.estado === "COMPLETADA" &&
+          (c.especialidadId ? c.especialidadId === spec.id : c.especialidad === spec.nombre) &&
+          (activeBeneficiaryId
+            ? c.beneficiaryId === activeBeneficiaryId
+            : !c.beneficiaryId),
+      );
+      if (hasCompletedVisit) {
+        return {
+          allowed: true,
+          mode: "history" as const,
+          matchedReferral: undefined,
+        };
+      }
+
+      return {
+        allowed: false,
+        mode: "blocked" as const,
+        matchedReferral: undefined,
+      };
+    },
+    [especialidades, pendingReferrals, citas, activeBeneficiaryId],
+  );
+
+  const selectedEligibility = useMemo(
+    () => getSpecialtyEligibility(selectedEspecialidad),
+    [getSpecialtyEligibility, selectedEspecialidad],
+  );
 
   // Computed properties
   const medicosDisponibles = medicos.filter(
-    (m) => m.activo && m.especialidadId === selectedEspecialidad,
+    (m) =>
+      m.activo &&
+      (m.especialidadIds ?? [m.especialidadId]).includes(selectedEspecialidad),
   );
 
   const selectedMedico = medicos.find((m) => m.id === watchMedicoId);
@@ -136,12 +213,18 @@ export function SolicitarCitaModal({ open, onClose }: Props) {
     };
   }, [watchMedicoId, watchFecha, setValue]);
 
-  // Cargar beneficiarios del paciente al abrir el modal
+  // Cargar beneficiarios y referencias pendientes del paciente al abrir el modal
   useEffect(() => {
     if (open) {
       apiGetMyPatient()
         .then((p) => {
           setBeneficiaries(p.beneficiaries ?? []);
+        })
+        .catch(() => {});
+
+      apiGetMedicalReferrals({ status: "pending" })
+        .then((refs) => {
+          setPendingReferrals(refs);
         })
         .catch(() => {});
     }
@@ -170,21 +253,32 @@ export function SolicitarCitaModal({ open, onClose }: Props) {
       (e) => e.id === selectedEspecialidad,
     );
 
+    if (!selectedEligibility.allowed) {
+      setSubmitError(
+        "Para solicitar una cita en esta especialidad por primera vez debe contar con una referencia de Medicina General o haber sido atendido previamente en la especialidad.",
+      );
+      setIsSubmittingForm(false);
+      return;
+    }
+
     try {
       const ok = await addCita({
         pacienteId: user.patientId ?? user.id,
-        beneficiaryId:
-          appointmentFor === "familiar" ? data.beneficiaryId : undefined,
+        beneficiaryId: activeBeneficiaryId,
         pacienteNombre: `${user.nombre} ${user.apellido}`,
         pacienteCedula: user.cedula,
         medicoId: data.medicoId,
         medicoNombre: selectedMedico
           ? `Dr. ${selectedMedico.nombre} ${selectedMedico.apellido}`
           : "",
+        especialidadId: selectedEspecialidad || undefined,
         especialidad:
           selectedEspecialidadObj?.nombre ||
           selectedMedico?.especialidadNombre ||
           "",
+        referralId: selectedEligibility.matchedReferral
+          ? String(selectedEligibility.matchedReferral.id)
+          : undefined,
         fecha: data.fecha,
         hora: data.hora,
         motivo: data.motivo,
@@ -195,7 +289,8 @@ export function SolicitarCitaModal({ open, onClose }: Props) {
         handleClose();
       } else {
         setSubmitError(
-          "No se pudo agendar la cita. Verifique la disponibilidad del horario e intente de nuevo.",
+          useCitasStore.getState().error ??
+            "No se pudo agendar la cita. Verifique la disponibilidad del horario e intente de nuevo.",
         );
       }
     } catch {
@@ -369,11 +464,21 @@ export function SolicitarCitaModal({ open, onClose }: Props) {
                   disabled={isSubmittingForm}
                 >
                   <option value="">Seleccione...</option>
-                  {especialidades.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.nombre}
-                    </option>
-                  ))}
+                  {especialidades.map((e) => {
+                    const elig = getSpecialtyEligibility(e.id);
+                    const suffix =
+                      elig.mode === "referral"
+                        ? " (Con referencia)"
+                        : elig.mode === "blocked"
+                          ? " (Requiere referencia)"
+                          : "";
+                    return (
+                      <option key={e.id} value={e.id}>
+                        {e.nombre}
+                        {suffix}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
@@ -397,6 +502,49 @@ export function SolicitarCitaModal({ open, onClose }: Props) {
                 )}
               </div>
             </div>
+
+            {selectedEspecialidad && selectedEligibility.mode === "blocked" && (
+              <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-semibold">
+                    Requiere evaluación previa en Medicina General
+                  </p>
+                  <p className="leading-relaxed opacity-90">
+                    Para agendar por primera vez en esta especialidad, primero debes asistir a consulta de Medicina General y contar con una referencia médica, o haber completado una cita previa en la especialidad.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {selectedEspecialidad &&
+              selectedEligibility.mode === "referral" &&
+              selectedEligibility.matchedReferral && (
+                <div className="p-3.5 rounded-xl bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/30 text-sky-800 dark:text-sky-300 text-xs flex items-start gap-2.5">
+                  <ArrowRightLeft className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-semibold">
+                      Referencia médica activa ({selectedEligibility.matchedReferral.code})
+                    </p>
+                    <p className="leading-relaxed opacity-90">
+                      Emitida desde Medicina General
+                      {selectedEligibility.matchedReferral.referring_doctor
+                        ? ` · Dr. ${selectedEligibility.matchedReferral.referring_doctor.first_name} ${selectedEligibility.matchedReferral.referring_doctor.last_name}`
+                        : ""}
+                      : &ldquo;{selectedEligibility.matchedReferral.notes}&rdquo;
+                    </p>
+                  </div>
+                </div>
+              )}
+
+            {selectedEspecialidad && selectedEligibility.mode === "history" && (
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>
+                  Habilitada por consulta completada previamente en esta especialidad.
+                </span>
+              </div>
+            )}
 
             {/* Fecha y Hora Interactivas */}
             <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-xl p-4 space-y-4">
@@ -574,7 +722,7 @@ export function SolicitarCitaModal({ open, onClose }: Props) {
           <button
             type="submit"
             form="solicitar-cita-form"
-            disabled={isSubmittingForm || !watchHora}
+            disabled={isSubmittingForm || !watchHora || !selectedEligibility.allowed}
             className="flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold shadow-md shadow-emerald-500/20 transition-all disabled:opacity-60 cursor-pointer"
           >
             {isSubmittingForm && <Loader2 className="w-4 h-4 animate-spin" />}

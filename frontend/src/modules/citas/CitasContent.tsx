@@ -10,16 +10,21 @@ import {
   AlertCircle,
   Download,
   Loader2,
+  ArrowRightLeft,
+  CalendarPlus,
 } from "lucide-react";
 import { useCitasStore } from "@/modules/citas/citas.store";
 import { usePacientesStore } from "@/modules/pacientes/pacientes.store";
 import { useMedicosStore } from "@/modules/medicos/medicos.store";
+import { useAuthStore } from "@/modules/auth/auth.store";
+import { useReferenciasStore } from "./referencias/referencias.store";
 import { CitaEstadoBadge } from "@/components/shared/CitaEstadoBadge";
-import { CitaEstado, Cita } from "@/types";
+import { CitaEstado, Cita, ReferenciaMedica } from "@/types";
 import { formatDate, formatTime } from "@/lib/utils";
 import { CITA_ESTADO_CONFIG } from "@/lib/constants";
 import { NuevaCitaModal } from "./NuevaCitaModal";
 import { EditarCitaModal } from "./EditarCitaModal";
+import { NuevaReferenciaModal } from "./referencias/NuevaReferenciaModal";
 import { apiDownloadAppointmentPrescription, downloadBlobAsFile } from "@/lib/api";
 
 const ESTADOS: Array<CitaEstado | "TODAS"> = [
@@ -45,9 +50,22 @@ export function CitasContent() {
   } = useCitasStore();
   const { medicos, fetchMedicos } = useMedicosStore();
   const { pacientes, fetchPacientes } = usePacientesStore();
+  const role = useAuthStore((s) => s.user?.role);
+  const { referencias, fetchReferencias, cancelReferencia } = useReferenciasStore();
   const [showNuevaModal, setShowNuevaModal] = useState(false);
   const [citaToEdit, setCitaToEdit] = useState<Cita | null>(null);
+  const [citaToRefer, setCitaToRefer] = useState<Cita | null>(null);
+  const [referenciaToSchedule, setReferenciaToSchedule] = useState<ReferenciaMedica | null>(null);
   const [downloadingPrescriptionId, setDownloadingPrescriptionId] = useState<string | null>(null);
+
+  const canCreateAppointment =
+    role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
+  const canEmitReferral = role === "MEDICO" || role === "ADMIN" || role === "SUPERADMIN";
+  const canScheduleReferral = role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
+  const pendingReferencias = useMemo(
+    () => referencias.filter((r) => r.estado === "PENDIENTE"),
+    [referencias],
+  );
 
   const handleDownloadPrescription = async (cita: Cita) => {
     try {
@@ -63,9 +81,12 @@ export function CitasContent() {
 
   useEffect(() => {
     fetchCitas();
-    fetchMedicos();
-    fetchPacientes();
-  }, [fetchCitas, fetchMedicos, fetchPacientes]);
+    if (role !== "MEDICO") {
+      fetchMedicos();
+      fetchPacientes();
+    }
+    fetchReferencias({ status: "pending" });
+  }, [role, fetchCitas, fetchMedicos, fetchPacientes, fetchReferencias]);
 
   const filtered = useMemo(() => {
     let result = citas;
@@ -108,15 +129,101 @@ export function CitasContent() {
             Gestión y seguimiento de citas — {citas.length} registros totales
           </p>
         </div>
-        <button
-          id="citas-nueva-btn"
-          onClick={() => setShowNuevaModal(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold hover:from-blue-400 hover:to-cyan-400 transition-all shadow-lg shadow-blue-500/20 shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          Nueva Cita
-        </button>
+        {canCreateAppointment && (
+          <button
+            id="citas-nueva-btn"
+            onClick={() => setShowNuevaModal(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold hover:from-blue-400 hover:to-cyan-400 transition-all shadow-lg shadow-blue-500/20 shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            Nueva Cita
+          </button>
+        )}
       </div>
+
+      {/* Pending Referrals Inbox for Reception / Staff */}
+      {canScheduleReferral && pendingReferencias.length > 0 && (
+        <section className="rounded-2xl bg-sky-50/80 dark:bg-sky-950/25 border border-sky-200 dark:border-sky-800/60 p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ArrowRightLeft className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Referencias de Medicina General por Agendar
+              </h2>
+              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-sky-600 text-white">
+                {pendingReferencias.length}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
+              Notas emitidas por Medicina General para ubicar al paciente en la especialidad indicada
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {pendingReferencias.map((ref) => (
+              <div
+                key={ref.id}
+                className="bg-white dark:bg-slate-900/80 border border-sky-100 dark:border-slate-700 rounded-xl p-4 flex flex-col justify-between gap-3 shadow-xs"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-slate-900 dark:text-white text-sm">
+                        {ref.pacienteNombre}
+                        {ref.pacienteCedula ? ` · ${ref.pacienteCedula}` : ""}
+                      </p>
+                      {ref.beneficiaryNombre && (
+                        <p className="text-xs text-slate-500">Beneficiario: {ref.beneficiaryNombre}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                          ref.prioridad === "urgent"
+                            ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800"
+                            : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+                        }`}
+                      >
+                        {ref.prioridad === "urgent" ? "Urgente" : "Normal"}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300">
+                        {ref.especialidadDestinoNombre}
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Refiere: <span className="font-medium text-slate-700 dark:text-slate-300">{ref.medicoEmisorNombre}</span> · {formatDate(ref.creadoEn)}
+                  </p>
+
+                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700/60 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                    <span className="font-semibold text-slate-900 dark:text-white">Nota médica: </span>
+                    {ref.notas}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void cancelReferencia(ref.id)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
+                  >
+                    Descartar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReferenciaToSchedule(ref)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5" />
+                    Agendar en {ref.especialidadDestinoNombre}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Filters row */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -296,6 +403,18 @@ export function CitasContent() {
                             Récipe
                           </button>
                         )}
+                        {canEmitReferral &&
+                          cita.especialidad.trim().toLowerCase() === "medicina general" &&
+                          (cita.estado === "EN_ATENCION" || cita.estado === "COMPLETADA") && (
+                            <button
+                              onClick={() => setCitaToRefer(cita)}
+                              title="Emitir referencia a otra especialidad"
+                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-medium transition-colors border border-sky-200 dark:border-sky-500/20 cursor-pointer"
+                            >
+                              <ArrowRightLeft className="w-3.5 h-3.5" />
+                              Referir
+                            </button>
+                          )}
                         <button
                           onClick={() => setCitaToEdit(cita)}
                           className="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 text-xs font-medium transition-colors"
@@ -327,10 +446,42 @@ export function CitasContent() {
           medicos={medicos}
         />
       )}
+      {referenciaToSchedule && (
+        <NuevaCitaModal
+          onClose={() => setReferenciaToSchedule(null)}
+          pacientes={pacientes}
+          medicos={medicos}
+          defaultPacienteId={referenciaToSchedule.pacienteId}
+          defaultBeneficiaryId={referenciaToSchedule.beneficiaryId}
+          defaultSpecialtyId={referenciaToSchedule.especialidadDestinoId}
+          defaultSpecialtyName={referenciaToSchedule.especialidadDestinoNombre}
+          defaultMotivo={`Referencia Medicina General (${referenciaToSchedule.especialidadDestinoNombre})`}
+          referralId={referenciaToSchedule.id}
+          referralNote={referenciaToSchedule.notas}
+          onSuccess={() => {
+            void fetchReferencias({ status: "pending" });
+            void fetchCitas();
+          }}
+        />
+      )}
       {citaToEdit && (
         <EditarCitaModal
           cita={citaToEdit}
           onClose={() => setCitaToEdit(null)}
+          onRefer={(c) => setCitaToRefer(c)}
+        />
+      )}
+      {citaToRefer && (
+        <NuevaReferenciaModal
+          open
+          onClose={() => setCitaToRefer(null)}
+          pacienteId={citaToRefer.pacienteId}
+          pacienteNombre={citaToRefer.pacienteNombre}
+          pacienteCedula={citaToRefer.pacienteCedula}
+          beneficiaryId={citaToRefer.beneficiaryId}
+          citaOrigenId={citaToRefer.id}
+          medicoEmisorId={citaToRefer.medicoId}
+          onSuccess={() => void fetchReferencias({ status: "pending" })}
         />
       )}
     </div>

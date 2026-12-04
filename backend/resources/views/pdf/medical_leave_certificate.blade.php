@@ -137,11 +137,14 @@
 <body>
     <table class="header-table">
         <tr>
-            <td style="width: 70%;">
+            <td style="width: 12%; vertical-align: middle;">
+                @include('pdf._logo')
+            </td>
+            <td style="width: 58%; vertical-align: middle;">
                 <div class="institution-title">MERCADOS DE ALIMENTOS, C.A. (MERCAL)</div>
                 <div class="department-subtitle">GERENCIA DE RECURSOS HUMANOS · COORDINACIÓN DE SALUD LABORAL</div>
             </td>
-            <td style="width: 30%; text-align: right;">
+            <td style="width: 30%; vertical-align: middle; text-align: right;">
                 <div class="certificate-number">
                     <strong>FOLIO:</strong> REP-{{ str_pad($leave->id, 6, '0', STR_PAD_LEFT) }}<br>
                     <strong>FECHA EMISIÓN:</strong> {{ $generatedAt->format('d/m/Y') }}

@@ -62,7 +62,7 @@ interface RepososState {
   error: string | null;
   fetchReposos: () => Promise<void>;
   addReposo: (
-    reposo: Omit<Reposo, "id" | "creadoEn" | "estado" | "dias">,
+    reposo: Omit<Reposo, "id" | "creadoEn" | "estado" | "dias"> & { doctorId?: string },
     file?: File | null
   ) => Promise<boolean>;
   updateEstado: (id: string, estado: ReposoEstado, notasAdmin?: string) => Promise<boolean>;
@@ -106,6 +106,12 @@ export const useRepososStore = create<RepososState>()((set, get) => ({
           const patientId = parseInt(data.empleadoId, 10);
           if (!isNaN(patientId)) {
             formData.append("patient_id", String(patientId));
+          }
+        }
+        if (data.doctorId) {
+          const doctorId = parseInt(data.doctorId, 10);
+          if (!isNaN(doctorId)) {
+            formData.append("doctor_id", String(doctorId));
           }
         }
         created = await apiCreateMedicalLeave(formData);

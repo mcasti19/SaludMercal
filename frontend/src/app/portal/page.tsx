@@ -5,6 +5,7 @@ import { useCitasStore } from "@/modules/citas/citas.store";
 import { useRepososStore } from "@/modules/reposos/reposos.store";
 import { HeartPulse, CalendarDays, FileBox } from "lucide-react";
 import { StatCard } from "@/components/shared/StatCard";
+import { MercalLogo } from "@/components/shared/MercalLogo";
 
 export default function PortalDashboard() {
   const { user } = useAuthStore();
@@ -31,7 +32,7 @@ export default function PortalDashboard() {
           ¡Hola, {user?.nombre}! 👋
         </h1>
         <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-          Bienvenido a MiSaludMercal. Aquí puedes gestionar tus citas y reposos médicos.
+          Bienvenido a SERVICIO MEDICO MERCAL C.A. Aquí puedes gestionar tus citas y reposos médicos.
         </p>
       </div>
 
@@ -60,8 +61,8 @@ export default function PortalDashboard() {
       </div>
 
       <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 rounded-2xl p-8 text-center mt-8">
-        <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-4">
-          <HeartPulse className="w-8 h-8" />
+        <div className="w-18 h-18 bg-sky-50 dark:bg-slate-900 rounded-2xl border border-sky-100 dark:border-slate-700 flex items-center justify-center mx-auto mb-4 p-2">
+          <MercalLogo size={56} />
         </div>
         <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2">
           Portal del Empleado

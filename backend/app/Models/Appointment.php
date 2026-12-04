@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -76,6 +77,16 @@ class Appointment extends Model
     public function statusHistory(): HasMany
     {
         return $this->hasMany(AppointmentStatusHistory::class)->orderBy('created_at')->orderBy('id');
+    }
+
+    public function issuedReferrals(): HasMany
+    {
+        return $this->hasMany(MedicalReferral::class, 'source_appointment_id');
+    }
+
+    public function scheduledFromReferral(): HasOne
+    {
+        return $this->hasOne(MedicalReferral::class, 'target_appointment_id');
     }
 
     /** Appointments a given user is allowed to see. */

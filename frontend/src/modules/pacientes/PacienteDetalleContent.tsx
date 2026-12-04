@@ -2,18 +2,23 @@
 
 import {
   apiDownloadAppointmentPrescription,
-  apiDownloadMedicalLeaveCertificate,
+  apiDownloadMedicalLeaveAttachment,
   downloadBlobAsFile,
 } from "@/lib/api";
 import { calcularEdad } from "@/lib/utils";
 import { NuevaCitaModal } from "@/modules/citas/NuevaCitaModal";
+import { NuevaReferenciaModal } from "@/modules/citas/referencias/NuevaReferenciaModal";
+import { useReferenciasStore } from "@/modules/citas/referencias/referencias.store";
 import { useMedicosStore } from "@/modules/medicos/medicos.store";
-import { Cita, Reposo } from "@/types";
+import { useAuthStore } from "@/modules/auth/auth.store";
+import { Cita, ReferenciaMedica, Reposo } from "@/types";
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowRightLeft,
   Building2,
   Calendar,
+  CalendarPlus,
   Clock,
   Download,
   Droplet,
@@ -51,18 +56,30 @@ export function PacienteDetalleContent({
     usePacientesStore();
   const { medicos, fetchMedicos } = useMedicosStore();
   const { examenes, fetchExamenes } = useExamenesStore();
+  const { referencias, fetchReferencias } = useReferenciasStore();
+  const role = useAuthStore((s) => s.user?.role);
 
   const [activeTab, setActiveTab] = useState<TabType>("citas");
   const [showEditModal, setShowEditModal] = useState(false);
   const [showNewCitaModal, setShowNewCitaModal] = useState(false);
+  const [referenciaToSchedule, setReferenciaToSchedule] = useState<ReferenciaMedica | null>(null);
+  const [citaToRefer, setCitaToRefer] = useState<Cita | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  const canEmitReferral = role === "MEDICO" || role === "ADMIN" || role === "SUPERADMIN";
+  const canManagePatient = role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
+  const canScheduleAppointment = role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
+  const pendingReferencias = referencias.filter(
+    (r) => r.pacienteId === patientId && r.estado === "PENDIENTE",
+  );
 
   const loadData = useCallback(() => {
     fetchPacienteById(patientId);
     fetchMedicos();
     fetchExamenes(patientId);
-  }, [fetchPacienteById, fetchMedicos, fetchExamenes, patientId]);
+    fetchReferencias({ patient_id: patientId });
+  }, [fetchPacienteById, fetchMedicos, fetchExamenes, fetchReferencias, patientId]);
 
   useEffect(() => {
     loadData();
@@ -87,19 +104,19 @@ export function PacienteDetalleContent({
     }
   };
 
-  // Handle Medical Leave Certificate PDF Download
-  const handleDownloadLeaveCertificate = async (reposoId: string) => {
+  // Handle Scanned Medical Leave Attachment Download
+  const handleDownloadLeaveAttachment = async (reposoId: string) => {
     try {
       setDownloadingId(`leave-${reposoId}`);
       setDownloadError(null);
-      const blob = await apiDownloadMedicalLeaveCertificate(reposoId);
-      const filename = `constancia-reposo-${currentPaciente?.cedula ?? "reposo"}-${reposoId}.pdf`;
+      const blob = await apiDownloadMedicalLeaveAttachment(reposoId);
+      const filename = `reposo-escaneado-${currentPaciente?.cedula ?? "reposo"}-${reposoId}`;
       downloadBlobAsFile(blob, filename);
     } catch (err) {
       setDownloadError(
         err instanceof Error
           ? err.message
-          : "Error al descargar la constancia de reposo",
+          : "Error al descargar el reposo escaneado",
       );
     } finally {
       setDownloadingId(null);
@@ -170,20 +187,24 @@ export function PacienteDetalleContent({
               className={`w-4 h-4 ${isLoading ? "animate-spin text-blue-500" : ""}`}
             />
           </button>
-          <button
-            onClick={() => setShowEditModal(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-750 transition-colors shadow-sm"
-          >
-            <Pencil className="w-3.5 h-3.5" />
-            Editar Datos
-          </button>
-          <button
-            onClick={() => setShowNewCitaModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold hover:from-blue-400 hover:to-cyan-400 transition-all shadow-lg shadow-blue-500/20"
-          >
-            <Plus className="w-4 h-4" />
-            Nueva Cita
-          </button>
+          {canManagePatient && (
+            <button
+              onClick={() => setShowEditModal(true)}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-750 transition-colors shadow-sm"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              Editar Datos
+            </button>
+          )}
+          {canScheduleAppointment && (
+            <button
+              onClick={() => setShowNewCitaModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold hover:from-blue-400 hover:to-cyan-400 transition-all shadow-lg shadow-blue-500/20"
+            >
+              <Plus className="w-4 h-4" />
+              Nueva Cita
+            </button>
+          )}
         </div>
       </div>
 
@@ -419,6 +440,50 @@ export function PacienteDetalleContent({
       {/* TAB CONTENT: CITAS / CONSULTAS */}
       {activeTab === "citas" && (
         <div className="space-y-4">
+          {pendingReferencias.length > 0 && (
+            <div className="rounded-2xl bg-sky-50/80 dark:bg-sky-950/25 border border-sky-200 dark:border-sky-800/60 p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <ArrowRightLeft className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Referencias Pendientes por Agendar ({pendingReferencias.length})
+                </h3>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {pendingReferencias.map((ref) => (
+                  <div
+                    key={ref.id}
+                    className="bg-white dark:bg-slate-900/70 border border-sky-100 dark:border-slate-700 rounded-xl p-3.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300">
+                        {ref.especialidadDestinoNombre}
+                      </span>
+                      <span className="text-[11px] font-medium text-slate-500">
+                        {ref.prioridad === "urgent" ? "Urgente" : "Normal"} · {ref.medicoEmisorNombre}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/70 p-2 rounded-lg">
+                      <span className="font-semibold">Nota: </span>
+                      {ref.notas}
+                    </p>
+                    {canScheduleAppointment && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setReferenciaToSchedule(ref)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          <CalendarPlus className="w-3.5 h-3.5" />
+                          Agendar en {ref.especialidadDestinoNombre}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {appointments.length === 0 ? (
             <div className="bg-white dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/50 rounded-2xl p-12 text-center max-w-lg mx-auto">
               <Stethoscope className="w-12 h-12 text-slate-400 mx-auto mb-3" />
@@ -488,22 +553,36 @@ export function PacienteDetalleContent({
                         </div>
                       </div>
 
-                      {/* Download Prescription Button */}
-                      {isCompleted && (
-                        <button
-                          onClick={() => handleDownloadPrescription(apt.id)}
-                          disabled={isDownloading}
-                          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/80 text-xs font-semibold transition-all shrink-0 self-start disabled:opacity-50"
-                          title="Descargar récipe y órdenes médicas en formato PDF oficial"
-                        >
-                          <Download
-                            className={`w-3.5 h-3.5 ${isDownloading ? "animate-bounce" : ""}`}
-                          />
-                          {isDownloading
-                            ? "Generando PDF..."
-                            : "Descargar Récipe (PDF)"}
-                        </button>
-                      )}
+                      {/* Download Prescription & Refer Actions */}
+                      <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
+                        {canEmitReferral &&
+                          apt.especialidad.trim().toLowerCase() === "medicina general" &&
+                          (apt.estado === "EN_ATENCION" || apt.estado === "COMPLETADA") && (
+                            <button
+                              onClick={() => setCitaToRefer(apt)}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/80 text-xs font-semibold transition-all cursor-pointer"
+                              title="Referir a otra especialidad"
+                            >
+                              <ArrowRightLeft className="w-3.5 h-3.5" />
+                              Referir
+                            </button>
+                          )}
+                        {isCompleted && (
+                          <button
+                            onClick={() => handleDownloadPrescription(apt.id)}
+                            disabled={isDownloading}
+                            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/80 text-xs font-semibold transition-all disabled:opacity-50"
+                            title="Descargar récipe y órdenes médicas en formato PDF oficial"
+                          >
+                            <Download
+                              className={`w-3.5 h-3.5 ${isDownloading ? "animate-bounce" : ""}`}
+                            />
+                            {isDownloading
+                              ? "Generando PDF..."
+                              : "Descargar Récipe (PDF)"}
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {/* Reason & Medical Notes */}
@@ -606,22 +685,22 @@ export function PacienteDetalleContent({
                         </div>
                       </div>
 
-                      {/* Download Certificate PDF */}
-                      {isApproved && (
+                      {/* Download Scanned Attachment */}
+                      {leave.adjuntoBase64 && (
                         <button
                           onClick={() =>
-                            handleDownloadLeaveCertificate(leave.id)
+                            handleDownloadLeaveAttachment(leave.id)
                           }
                           disabled={isDownloading}
-                          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 text-xs font-semibold transition-all shrink-0 self-start disabled:opacity-50"
-                          title="Descargar constancia oficial de convalidación de reposo médico"
+                          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800/80 text-xs font-semibold transition-all shrink-0 self-start disabled:opacity-50"
+                          title="Descargar reposo manuscrito escaneado"
                         >
                           <Download
                             className={`w-3.5 h-3.5 ${isDownloading ? "animate-bounce" : ""}`}
                           />
                           {isDownloading
-                            ? "Generando PDF..."
-                            : "Descargar Constancia (PDF)"}
+                            ? "Descargando..."
+                            : "Descargar Escaneo"}
                         </button>
                       )}
                     </div>
@@ -818,6 +897,38 @@ export function PacienteDetalleContent({
           pacientes={[p]}
           medicos={medicos}
           defaultPacienteId={p.id}
+          onSuccess={() => {
+            loadData();
+          }}
+        />
+      )}
+      {referenciaToSchedule && (
+        <NuevaCitaModal
+          onClose={() => setReferenciaToSchedule(null)}
+          pacientes={[p]}
+          medicos={medicos}
+          defaultPacienteId={p.id}
+          defaultBeneficiaryId={referenciaToSchedule.beneficiaryId}
+          defaultSpecialtyId={referenciaToSchedule.especialidadDestinoId}
+          defaultSpecialtyName={referenciaToSchedule.especialidadDestinoNombre}
+          defaultMotivo={`Referencia Medicina General (${referenciaToSchedule.especialidadDestinoNombre})`}
+          referralId={referenciaToSchedule.id}
+          referralNote={referenciaToSchedule.notas}
+          onSuccess={() => {
+            loadData();
+          }}
+        />
+      )}
+      {citaToRefer && (
+        <NuevaReferenciaModal
+          open
+          onClose={() => setCitaToRefer(null)}
+          pacienteId={p.id}
+          pacienteNombre={`${p.nombre} ${p.apellido}`}
+          pacienteCedula={p.cedula}
+          beneficiaryId={citaToRefer.beneficiaryId}
+          citaOrigenId={citaToRefer.id}
+          medicoEmisorId={citaToRefer.medicoId}
           onSuccess={() => {
             loadData();
           }}

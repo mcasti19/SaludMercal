@@ -60,6 +60,29 @@ class MedicalLeave extends Model
             return $query->whereHas('patient', fn (Builder $q) => $q->where('user_id', $user->id));
         }
 
+        if ($user->hasRole(UserRole::Doctor)) {
+            $doctor = $user->doctor()->with('specialties')->first();
+            if (! $doctor) {
+                return $query->whereRaw('1 = 0');
+            }
+
+            $specialtyIds = $doctor->specialties->pluck('id')->push($doctor->specialty_id)->unique()->values()->all();
+
+            // A doctor only sees leaves they are directly linked to, or leaves for patients
+            // they have treated whose issuing doctor belongs to one of their specialties (or external/null).
+            return $query->where(function (Builder $q) use ($doctor, $specialtyIds): void {
+                $q->where('doctor_id', $doctor->id)
+                    ->orWhere(function (Builder $sub) use ($doctor, $specialtyIds): void {
+                        $sub->whereHas('patient.appointments', fn (Builder $a) => $a->where('doctor_id', $doctor->id))
+                            ->where(function (Builder $docFilter) use ($specialtyIds): void {
+                                $docFilter->whereNull('doctor_id')
+                                    ->orWhereHas('doctor', fn (Builder $d) => $d->whereIn('specialty_id', $specialtyIds)
+                                        ->orWhereHas('specialties', fn (Builder $s) => $s->whereIn('specialties.id', $specialtyIds)));
+                            });
+                    });
+            });
+        }
+
         return $query;
     }
 }

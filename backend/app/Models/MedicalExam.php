@@ -62,6 +62,10 @@ class MedicalExam extends Model
             return $query->whereHas('patient', fn (Builder $q) => $q->where('user_id', $user->id));
         }
 
+        if ($user->hasRole(UserRole::Doctor)) {
+            return $query->whereHas('patient', fn (Builder $q) => $q->visibleTo($user));
+        }
+
         return $query;
     }
 }

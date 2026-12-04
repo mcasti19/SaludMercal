@@ -30,7 +30,11 @@ class CatalogSeeder extends Seeder
         foreach ($specialties as $name => $description) {
             Specialty::updateOrCreate(
                 ['name' => $name],
-                ['description' => $description, 'is_active' => true]
+                [
+                    'description' => $description,
+                    'requires_referral' => $name !== 'Medicina General',
+                    'is_active' => true,
+                ]
             );
         }
 
@@ -54,7 +58,7 @@ class CatalogSeeder extends Seeder
             );
         }
 
-        // Sedes de Mercal a nivel nacional: Sede Central, Capital y Vargas (grupo 'caracas', datos compartidos) + estados aislados
+        // Sedes de Mercal a nivel nacional: Sede Central, Capital, Miranda y Vargas (grupo 'caracas', datos compartidos) + estados aislados
         $locations = [
             // ── SEDE CENTRAL (Torre Principal Mercal en Caracas) ──────────────
             [
@@ -213,6 +217,7 @@ class CatalogSeeder extends Seeder
                 'address' => 'Av. Bicentenario, Sector El Tambor',
                 'phone' => '0212-3221098',
                 'is_headquarters' => false,
+                'location_group' => 'caracas',
             ],
             [
                 'name' => 'Sede Mercal Monagas',

@@ -78,6 +78,18 @@ export const examenSchema = z.object({
 
 export type ExamenFormValues = z.infer<typeof examenSchema>;
 
+// ── Referencia Médica ────────────────────────────────────────────────────────
+export const referenciaSchema = z.object({
+  targetSpecialtyId: z.string().min(1, "Seleccione la especialidad destino"),
+  priority: z.enum(["normal", "urgent"]),
+  notes: z
+    .string()
+    .min(5, "Indique el motivo o nota clínica (mín. 5 caracteres)")
+    .max(2000, "Máximo 2000 caracteres"),
+});
+
+export type ReferenciaFormValues = z.infer<typeof referenciaSchema>;
+
 // ── Médico ───────────────────────────────────────────────────────────────────
 export const medicoSchema = z.object({
   cedula: z

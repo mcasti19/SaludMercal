@@ -116,7 +116,7 @@ class ResourcesTest extends TestCase
     {
         Storage::fake('local');
         $employee = $this->actingAsRole(UserRole::Employee);
-        Patient::factory()->create(['user_id' => $employee->id]);
+        $patient = Patient::factory()->create(['user_id' => $employee->id]);
 
         $id = $this->post('/api/v1/medical-leaves', [
             'type' => 'illness',
@@ -132,7 +132,14 @@ class ResourcesTest extends TestCase
         // Employees cannot review their own request.
         $this->postJson("/api/v1/medical-leaves/{$id}/review", ['status' => 'approved'])->assertForbidden();
 
-        $this->actingAsRole(UserRole::Doctor);
+        // Treating doctor can review the leave for a patient they attended.
+        $doctorUser = $this->actingAsRole(UserRole::Doctor);
+        $doctor = Doctor::factory()->create(['user_id' => $doctorUser->id]);
+        \App\Models\Appointment::factory()->create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'specialty_id' => $doctor->specialty_id,
+        ]);
         $this->postJson("/api/v1/medical-leaves/{$id}/review", ['status' => 'approved', 'review_notes' => 'OK'])
             ->assertOk()->assertJsonPath('data.status', 'approved');
         $this->postJson("/api/v1/medical-leaves/{$id}/review", ['status' => 'rejected'])->assertStatus(409);
@@ -151,6 +158,10 @@ class ResourcesTest extends TestCase
     {
         $this->actingAsRole(UserRole::Employee);
         $this->getJson('/api/v1/reports/summary')->assertForbidden();
+
+        $this->actingAsRole(UserRole::Doctor);
+        $this->getJson('/api/v1/reports/summary')->assertForbidden();
+        $this->get('/api/v1/reports/export?format=xlsx')->assertForbidden();
 
         $this->actingAsRole(UserRole::Admin);
         $this->getJson('/api/v1/reports/summary')->assertOk()->assertJsonStructure(['data' => ['appointments' => ['total', 'by_status'], 'patients']]);

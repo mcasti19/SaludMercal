@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\EmergencyAccessController;
 use App\Http\Controllers\Api\V1\LocationController;
 use App\Http\Controllers\Api\V1\MedicalExamController;
 use App\Http\Controllers\Api\V1\MedicalLeaveController;
+use App\Http\Controllers\Api\V1\MedicalReferralController;
 use App\Http\Controllers\Api\V1\PatientController;
 use App\Http\Controllers\Api\V1\PatientDirectoryController;
 use App\Http\Controllers\Api\V1\ReportController;
@@ -74,9 +75,13 @@ Route::prefix('v1')->group(function () {
             Route::get('appointments/{appointment}/prescription', [AppointmentController::class, 'prescription']);
             Route::apiResource('appointments', AppointmentController::class)->except('update');
 
+            Route::post('medical-referrals/{medical_referral}/cancel', [MedicalReferralController::class, 'cancel']);
+            Route::apiResource('medical-referrals', MedicalReferralController::class)
+                ->parameters(['medical-referrals' => 'medical_referral'])
+                ->only(['index', 'show', 'store']);
+
             Route::post('medical-leaves/{medical_leave}/review', [MedicalLeaveController::class, 'review']);
             Route::get('medical-leaves/{medical_leave}/attachment', [MedicalLeaveController::class, 'attachment']);
-            Route::get('medical-leaves/{medical_leave}/certificate', [MedicalLeaveController::class, 'certificate']);
             Route::apiResource('medical-leaves', MedicalLeaveController::class)
                 ->parameters(['medical-leaves' => 'medical_leave'])
                 ->except('update');

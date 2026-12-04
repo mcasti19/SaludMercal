@@ -8,8 +8,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\MedicalLeave;
 use App\Models\Patient;
-use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\User;
+use App\Services\XlsxReportWriter;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class ReportController extends Controller
 {
     public function summary(Request $request): JsonResponse
     {
-        abort_unless($request->user()->role->isStaff() || ($request->user()->isDeveloper() && $request->user()->hasClinicalAccess()), 403);
+        $this->authorizeReports($request->user());
 
         $filters = $request->validate([
             'date_from' => ['nullable', 'date_format:Y-m-d'],
@@ -65,6 +66,14 @@ class ReportController extends Controller
                     ->whereDate('start_date', '>=', $from)->whereDate('start_date', '<=', $to)->count(),
             ],
         ]]);
+    }
+
+    private function authorizeReports(User $user): void
+    {
+        $allowed = ($user->role->isStaff() && ! $user->hasRole(\App\Enums\UserRole::Doctor))
+            || ($user->isDeveloper() && $user->hasClinicalAccess());
+
+        abort_unless($allowed, 403);
     }
 
     /** Appointments attended in the sedes the user can reach (not those their patients had elsewhere). */
@@ -114,12 +123,12 @@ class ReportController extends Controller
         return $value !== '' && str_contains("=+-@\t\r", $value[0]) ? "'".$value : $value;
     }
 
-    public function export(Request $request): Response|StreamedResponse
+    public function export(Request $request, XlsxReportWriter $xlsx): Response|StreamedResponse
     {
-        abort_unless($request->user()->role->isStaff() || ($request->user()->isDeveloper() && $request->user()->hasClinicalAccess()), 403);
+        $this->authorizeReports($request->user());
 
         $validated = $request->validate([
-            'format' => ['nullable', 'in:csv,pdf'],
+            'format' => ['nullable', 'in:xlsx,csv,pdf'],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
         ]);
@@ -128,62 +137,26 @@ class ReportController extends Controller
         $from = $validated['date_from'] ?? now()->startOfMonth()->toDateString();
         $to = $validated['date_to'] ?? now()->endOfMonth()->toDateString();
 
-        if ($format === 'pdf') {
-            $range = fn () => $this->attendedAppointments($request->user())
-                ->whereDate('scheduled_date', '>=', $from)
-                ->whereDate('scheduled_date', '<=', $to);
+        if ($format === 'pdf' || $format === 'xlsx') {
+            $stats = $this->buildReportStats($request->user(), $from, $to);
 
-            $byStatus = $range()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
-            $total = (int) $byStatus->sum();
-            $completed = (int) ($byStatus[AppointmentStatus::Completed->value] ?? 0);
+            if ($format === 'pdf') {
+                $pdf = Pdf::loadView('pdf.report_summary', [
+                    ...$stats,
+                    'generatedAt' => now(),
+                ]);
 
-            $bySpecialty = $range()
-                ->join('specialties', 'specialties.id', '=', 'appointments.specialty_id')
-                ->selectRaw('specialties.id, specialties.name, COUNT(*) as total')
-                ->groupBy('specialties.id', 'specialties.name')
-                ->orderByDesc('total')
-                ->get();
+                return response($pdf->output(), 200, [
+                    'Content-Type' => 'application/pdf',
+                    'Content-Disposition' => "attachment; filename=\"reporte_ejecutivo_{$from}_{$to}.pdf\"",
+                ]);
+            }
 
-            $byDoctor = $range()
-                ->join('doctors', 'doctors.id', '=', 'appointments.doctor_id')
-                ->selectRaw('doctors.id, doctors.first_name, doctors.last_name, COUNT(*) as total')
-                ->groupBy('doctors.id', 'doctors.first_name', 'doctors.last_name')
-                ->orderByDesc('total')
-                ->get();
-
-            $leavesByDept = MedicalLeave::query()
-                ->where('status', MedicalLeaveStatus::Approved)
-                ->whereDate('start_date', '>=', $from)
-                ->whereDate('start_date', '<=', $to)
-                ->join('patients', 'patients.id', '=', 'medical_leaves.patient_id')
-                ->leftJoin('departments', 'departments.id', '=', 'patients.department_id')
-                ->selectRaw("COALESCE(departments.name, 'Sin Departamento') as name, COUNT(medical_leaves.id) as total_leaves, SUM(medical_leaves.days) as total_days")
-                ->groupBy('name')
-                ->orderByDesc('total_days')
-                ->get();
-
-            $pdf = Pdf::loadView('pdf.report_summary', [
-                'from' => $from,
-                'to' => $to,
-                'totalAppointments' => $total,
-                'completedAppointments' => $completed,
-                'completionRate' => $total > 0 ? round(($completed / $total) * 100, 1) : 0,
-                'totalLeavesApproved' => (int) $leavesByDept->sum('total_leaves'),
-                'byStatus' => $byStatus,
-                'bySpecialty' => $bySpecialty,
-                'byDoctor' => $byDoctor,
-                'leavesByDept' => $leavesByDept,
-                'generatedAt' => now(),
-            ]);
-
-            return response($pdf->output(), 200, [
-                'Content-Type' => 'application/pdf',
-                'Content-Disposition' => "attachment; filename=\"reporte_ejecutivo_{$from}_{$to}.pdf\"",
-            ]);
+            return $this->exportXlsx($request->user(), $from, $to, $stats, $xlsx);
         }
 
         // CSV Export
-        $filename = "reporte_saludmercal_{$from}_{$to}.csv";
+        $filename = "reporte_servicio_medico_mercal_{$from}_{$to}.csv";
 
         $appointments = $this->attendedAppointments($request->user())
             ->whereDate('scheduled_date', '>=', $from)
@@ -256,6 +229,165 @@ class ReportController extends Controller
             fclose($handle);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function buildReportStats(User $user, string $from, string $to): array
+    {
+        $range = fn () => $this->attendedAppointments($user)
+            ->whereDate('scheduled_date', '>=', $from)
+            ->whereDate('scheduled_date', '<=', $to);
+
+        $byStatus = $range()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $total = (int) $byStatus->sum();
+        $completed = (int) ($byStatus[AppointmentStatus::Completed->value] ?? 0);
+
+        $bySpecialty = $range()
+            ->join('specialties', 'specialties.id', '=', 'appointments.specialty_id')
+            ->selectRaw('specialties.id, specialties.name, COUNT(*) as total')
+            ->groupBy('specialties.id', 'specialties.name')
+            ->orderByDesc('total')
+            ->get();
+
+        $byDoctor = $range()
+            ->join('doctors', 'doctors.id', '=', 'appointments.doctor_id')
+            ->selectRaw('doctors.id, doctors.first_name, doctors.last_name, COUNT(*) as total')
+            ->groupBy('doctors.id', 'doctors.first_name', 'doctors.last_name')
+            ->orderByDesc('total')
+            ->get();
+
+        $leavesByDept = MedicalLeave::query()
+            ->visibleTo($user)
+            ->where('status', MedicalLeaveStatus::Approved)
+            ->whereDate('start_date', '>=', $from)
+            ->whereDate('start_date', '<=', $to)
+            ->join('patients', 'patients.id', '=', 'medical_leaves.patient_id')
+            ->leftJoin('departments', 'departments.id', '=', 'patients.department_id')
+            ->selectRaw("COALESCE(departments.name, 'Sin Departamento') as name, COUNT(medical_leaves.id) as total_leaves, SUM(medical_leaves.days) as total_days")
+            ->groupBy('name')
+            ->orderByDesc('total_days')
+            ->get();
+
+        return [
+            'from' => $from,
+            'to' => $to,
+            'totalAppointments' => $total,
+            'completedAppointments' => $completed,
+            'completionRate' => $total > 0 ? round(($completed / $total) * 100, 1) : 0,
+            'totalLeavesApproved' => (int) $leavesByDept->sum('total_leaves'),
+            'byStatus' => $byStatus,
+            'bySpecialty' => $bySpecialty,
+            'byDoctor' => $byDoctor,
+            'leavesByDept' => $leavesByDept,
+        ];
+    }
+
+    /** @param array<string, mixed> $stats */
+    private function exportXlsx(User $user, string $from, string $to, array $stats, XlsxReportWriter $xlsx): Response
+    {
+        $appointments = $this->attendedAppointments($user)
+            ->whereDate('scheduled_date', '>=', $from)
+            ->whereDate('scheduled_date', '<=', $to)
+            ->with(['patient.department', 'doctor', 'specialty'])
+            ->orderBy('scheduled_date')
+            ->orderBy('start_time')
+            ->get();
+
+        $leaves = MedicalLeave::query()
+            ->visibleTo($user)
+            ->whereDate('start_date', '>=', $from)
+            ->whereDate('start_date', '<=', $to)
+            ->with(['patient.department', 'doctor'])
+            ->orderBy('start_date')
+            ->get();
+
+        $summaryRows = [
+            ['SERVICIO MEDICO MERCAL C.A. - ESTADÍSTICAS DE GESTIÓN'],
+            ['Período', "{$from} al {$to}", 'Generado', now()->toDateTimeString()],
+            [],
+            ['Indicador', 'Valor'],
+            ['Total de Citas en Período', $stats['totalAppointments']],
+            ['Citas Completadas', $stats['completedAppointments']],
+            ['Tasa de Atención (%)', $stats['completionRate']],
+            ['Reposos Aprobados en Período', $stats['totalLeavesApproved']],
+            [],
+            ['Distribución por Estado', 'Cantidad'],
+        ];
+        $summaryBold = [0, 3, 9];
+
+        foreach (AppointmentStatus::cases() as $status) {
+            $summaryRows[] = [strtoupper($status->value), (int) ($stats['byStatus'][$status->value] ?? 0)];
+        }
+
+        $summaryRows[] = [];
+        $summaryBold[] = count($summaryRows);
+        $summaryRows[] = ['Citas por Especialidad', 'Total'];
+        foreach ($stats['bySpecialty'] as $row) {
+            $summaryRows[] = [$row->name, (int) $row->total];
+        }
+
+        $summaryRows[] = [];
+        $summaryBold[] = count($summaryRows);
+        $summaryRows[] = ['Citas por Médico', 'Total'];
+        foreach ($stats['byDoctor'] as $row) {
+            $summaryRows[] = ["Dr. {$row->first_name} {$row->last_name}", (int) $row->total];
+        }
+
+        $summaryRows[] = [];
+        $summaryBold[] = count($summaryRows);
+        $summaryRows[] = ['Reposos Aprobados por Departamento', 'Reposos', 'Días Totales'];
+        foreach ($stats['leavesByDept'] as $row) {
+            $summaryRows[] = [$row->name, (int) $row->total_leaves, (int) $row->total_days];
+        }
+
+        $appointmentRows = [
+            ['ID', 'Fecha', 'Hora', 'Paciente', 'Cédula', 'Departamento', 'Médico', 'Especialidad', 'Estado', 'Motivo'],
+        ];
+        foreach ($appointments as $a) {
+            $appointmentRows[] = [
+                $a->id,
+                $a->scheduled_date->toDateString(),
+                substr($a->start_time, 0, 5),
+                $a->patient ? "{$a->patient->first_name} {$a->patient->last_name}" : 'N/A',
+                $a->patient?->national_id ?? 'N/A',
+                $a->patient?->department?->name ?? 'General',
+                $a->doctor ? "Dr. {$a->doctor->first_name} {$a->doctor->last_name}" : 'N/A',
+                $a->specialty?->name ?? 'N/A',
+                strtoupper($a->status->value),
+                $a->reason,
+            ];
+        }
+
+        $leaveRows = [
+            ['ID', 'Empleado', 'Cédula', 'Departamento', 'Tipo', 'Días', 'Fecha Inicio', 'Fecha Fin', 'Estado', 'Diagnóstico'],
+        ];
+        foreach ($leaves as $l) {
+            $leaveRows[] = [
+                $l->id,
+                $l->patient ? "{$l->patient->first_name} {$l->patient->last_name}" : 'N/A',
+                $l->patient?->national_id ?? 'N/A',
+                $l->patient?->department?->name ?? 'General',
+                strtoupper($l->type->value),
+                $l->days,
+                $l->start_date->toDateString(),
+                $l->end_date->toDateString(),
+                strtoupper($l->status->value),
+                $l->diagnosis,
+            ];
+        }
+
+        $binary = $xlsx->build([
+            ['name' => 'Resumen Estadístico', 'rows' => $summaryRows, 'boldRows' => $summaryBold],
+            ['name' => 'Citas Médicas', 'rows' => $appointmentRows, 'boldRows' => [0]],
+            ['name' => 'Reposos Médicos', 'rows' => $leaveRows, 'boldRows' => [0]],
+        ]);
+
+        $filename = "estadisticas_servicio_medico_mercal_{$from}_{$to}.xlsx";
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
         ]);
     }
 }

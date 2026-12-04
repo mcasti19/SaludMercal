@@ -3,11 +3,13 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\UserRole;
+use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\Doctor;
 use App\Models\MedicalExam;
 use App\Models\Patient;
 use App\Models\Specialty;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -28,11 +30,25 @@ class MedicalExamTest extends TestCase
         ];
     }
 
+    private function actingAsDoctorFor(Patient $patient): User
+    {
+        $user = $this->actingAsRole(UserRole::Doctor);
+        $doctor = Doctor::factory()->create(['user_id' => $user->id, 'location_id' => $patient->location_id]);
+        Appointment::factory()->create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'specialty_id' => $doctor->specialty_id,
+            'location_id' => $patient->location_id,
+        ]);
+
+        return $user;
+    }
+
     public function test_doctor_can_upload_exam_with_multiple_files(): void
     {
         Storage::fake('local');
-        $this->actingAsRole(UserRole::Doctor);
         $patient = Patient::factory()->create();
+        $this->actingAsDoctorFor($patient);
         $specialty = Specialty::factory()->create();
 
         $this->postJson("/api/v1/patients/{$patient->id}/medical-exams", $this->payload($specialty, [
@@ -64,8 +80,8 @@ class MedicalExamTest extends TestCase
     public function test_upload_validates_files_and_date(): void
     {
         Storage::fake('local');
-        $this->actingAsRole(UserRole::Doctor);
         $patient = Patient::factory()->create();
+        $this->actingAsDoctorFor($patient);
         $specialty = Specialty::factory()->create();
         $url = "/api/v1/patients/{$patient->id}/medical-exams";
 
@@ -108,8 +124,8 @@ class MedicalExamTest extends TestCase
 
     public function test_index_filters_by_specialty_and_date_range(): void
     {
-        $this->actingAsRole(UserRole::Doctor);
         $patient = Patient::factory()->create();
+        $this->actingAsDoctorFor($patient);
         [$lab, $img] = Specialty::factory()->count(2)->create();
 
         MedicalExam::factory()->create(['patient_id' => $patient->id, 'specialty_id' => $lab->id, 'exam_date' => '2026-01-10']);
@@ -125,8 +141,8 @@ class MedicalExamTest extends TestCase
     public function test_viewing_and_downloading_a_file_is_audited(): void
     {
         Storage::fake('local');
-        $user = $this->actingAsRole(UserRole::Doctor);
         $patient = Patient::factory()->create();
+        $user = $this->actingAsDoctorFor($patient);
         $specialty = Specialty::factory()->create();
 
         $exam = MedicalExam::find(
@@ -148,7 +164,7 @@ class MedicalExamTest extends TestCase
         $patient = Patient::factory()->create();
         $exam = MedicalExam::factory()->create(['patient_id' => $patient->id]);
 
-        $this->actingAsRole(UserRole::Doctor);
+        $this->actingAsDoctorFor($patient);
         $this->deleteJson("/api/v1/medical-exams/{$exam->id}")->assertForbidden();
 
         $this->actingAsRole(UserRole::Admin);

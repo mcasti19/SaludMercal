@@ -27,8 +27,8 @@ class PatientPolicy
             return $patient->user_id === $user->id;
         }
 
-        // Staff reach their group's patients and, read-only, visiting patients (commission / own appointments).
-        return $user->role->isStaff() && Patient::query()->whereKey($patient->getKey())->exists();
+        // Staff reach patients allowed by Patient::visibleTo() (doctors only see patients they have treated).
+        return $user->role->isStaff() && Patient::query()->visibleTo($user)->whereKey($patient->getKey())->exists();
     }
 
     public function create(User $user): bool

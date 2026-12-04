@@ -128,6 +128,7 @@ export interface ApiCatalogItem {
   state?: string | null;
   phone?: string | null;
   is_headquarters?: boolean | null;
+  requires_referral?: boolean;
   is_active?: boolean;
 }
 
@@ -598,10 +599,12 @@ export async function apiCreateAppointment(payload: {
   patient_id?: number | null;
   beneficiary_id?: number | null;
   doctor_id: number;
+  specialty_id?: number | null;
   scheduled_date: string;
   start_time: string;
   reason: string;
   notes?: string | null;
+  referral_id?: number | null;
 }): Promise<ApiAppointment> {
   const res = await apiFetch<{ data: ApiAppointment }>("/v1/appointments", {
     method: "POST",
@@ -640,6 +643,69 @@ export async function apiTransitionAppointment(
 
 export async function apiDeleteAppointment(id: number | string): Promise<void> {
   await apiFetch(`/v1/appointments/${id}`, { method: "DELETE" });
+}
+
+// ─── API Functions: Medical Referrals ────────────────────────────────────────
+
+export interface ApiMedicalReferral {
+  id: number;
+  code: string;
+  patient_id: number;
+  beneficiary_id?: number | null;
+  source_appointment_id?: number | null;
+  referring_doctor_id: number;
+  target_specialty_id: number;
+  target_appointment_id?: number | null;
+  location_id?: number | null;
+  priority: "normal" | "urgent";
+  status: "pending" | "scheduled" | "cancelled";
+  notes: string;
+  patient?: ApiPatient;
+  beneficiary?: ApiBeneficiary | null;
+  referring_doctor?: ApiDoctor;
+  target_specialty?: ApiCatalogItem;
+  scheduled_at?: string | null;
+  created_at: string;
+}
+
+export async function apiGetMedicalReferrals(params?: {
+  status?: "pending" | "scheduled" | "cancelled";
+  patient_id?: number | string;
+  target_specialty_id?: number | string;
+}): Promise<ApiMedicalReferral[]> {
+  const query = new URLSearchParams();
+  query.set("per_page", "100");
+  if (params?.status) query.set("status", params.status);
+  if (params?.patient_id) query.set("patient_id", String(params.patient_id));
+  if (params?.target_specialty_id) query.set("target_specialty_id", String(params.target_specialty_id));
+
+  const res = await apiFetch<{ data: ApiMedicalReferral[] }>(
+    `/v1/medical-referrals?${query.toString()}`,
+  );
+  return res.data;
+}
+
+export async function apiCreateMedicalReferral(payload: {
+  patient_id?: number;
+  beneficiary_id?: number | null;
+  source_appointment_id?: number;
+  referring_doctor_id?: number;
+  target_specialty_id: number;
+  priority: "normal" | "urgent";
+  notes: string;
+}): Promise<ApiMedicalReferral> {
+  const res = await apiFetch<{ data: ApiMedicalReferral }>("/v1/medical-referrals", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return res.data;
+}
+
+export async function apiCancelMedicalReferral(id: number | string): Promise<ApiMedicalReferral> {
+  const res = await apiFetch<{ data: ApiMedicalReferral }>(`/v1/medical-referrals/${id}/cancel`, {
+    method: "POST",
+  });
+  return res.data;
 }
 
 // ─── API Functions: Medical Leaves ───────────────────────────────────────────
@@ -821,23 +887,6 @@ export async function apiGetReportSummary(params?: {
   return res.data;
 }
 
-export async function apiDownloadMedicalLeaveCertificate(
-  id: number | string,
-): Promise<Blob> {
-  const token = getAuthToken();
-  const headers: Record<string, string> = { Accept: "application/pdf" };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-
-  const res = await fetch(
-    `${API_BASE}/api/v1/medical-leaves/${id}/certificate`,
-    { headers },
-  );
-  if (!res.ok) {
-    throw new Error(`Error descargando constancia (${res.status})`);
-  }
-  return res.blob();
-}
-
 export async function apiDownloadAppointmentPrescription(
   id: number | string,
 ): Promise<Blob> {
@@ -856,7 +905,7 @@ export async function apiDownloadAppointmentPrescription(
 }
 
 export async function apiExportReports(params?: {
-  format?: "csv" | "pdf";
+  format?: "xlsx" | "csv" | "pdf";
   date_from?: string;
   date_to?: string;
 }): Promise<Blob> {

@@ -135,11 +135,36 @@ export interface Examen {
   archivos: ExamenArchivo[];
 }
 
+export type ReferenciaPrioridad = "normal" | "urgent";
+export type ReferenciaEstado = "PENDIENTE" | "AGENDADA" | "CANCELADA";
+
+export interface ReferenciaMedica {
+  id: string;
+  codigo: string;
+  pacienteId: string;
+  pacienteNombre: string;
+  pacienteCedula: string;
+  beneficiaryId?: string;
+  beneficiaryNombre?: string;
+  citaOrigenId?: string;
+  medicoEmisorId: string;
+  medicoEmisorNombre: string;
+  especialidadDestinoId: string;
+  especialidadDestinoNombre: string;
+  citaDestinoId?: string;
+  prioridad: ReferenciaPrioridad;
+  estado: ReferenciaEstado;
+  notas: string;
+  agendadaEn?: string;
+  creadoEn: string;
+}
+
 // Especialidad
 export interface Especialidad {
   id: string;
   nombre: string;
   descripcion?: string;
+  requiereReferencia?: boolean;
 }
 
 // Medico
@@ -184,12 +209,14 @@ export interface Cita {
   beneficiary?: Beneficiario;
   medicoId: string;
   medicoNombre: string;
+  especialidadId?: string;
   especialidad: string;
   fecha: string; // ISO date string  YYYY-MM-DD
   hora: string; // HH:mm
   estado: CitaEstado;
   motivo: string;
   notas?: string;
+  referralId?: string;
   creadoEn: string; // ISO datetime
 }
 

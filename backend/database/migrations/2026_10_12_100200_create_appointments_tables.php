@@ -58,10 +58,35 @@ return new class extends Migration
 
             $table->index(['appointment_id', 'created_at']);
         });
+
+        Schema::create('medical_referrals', function (Blueprint $table) {
+            $table->id();
+            $table->string('code', 30)->unique();
+            $table->foreignId('patient_id')->constrained()->restrictOnDelete();
+            $table->foreignId('beneficiary_id')->nullable()->constrained('patient_beneficiaries')->nullOnDelete();
+            $table->foreignId('source_appointment_id')->nullable()->constrained('appointments')->nullOnDelete();
+            $table->foreignId('referring_doctor_id')->constrained('doctors')->restrictOnDelete();
+            $table->foreignId('target_specialty_id')->constrained('specialties')->restrictOnDelete();
+            $table->foreignId('target_appointment_id')->nullable()->constrained('appointments')->nullOnDelete();
+            $table->foreignId('location_id')->nullable()->constrained()->nullOnDelete();
+            $table->string('priority', 20)->default('normal');
+            $table->string('status', 20)->default('pending');
+            $table->text('notes');
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('scheduled_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('scheduled_at')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+
+            $table->index(['patient_id', 'status']);
+            $table->index(['target_specialty_id', 'status']);
+            $table->index(['location_id', 'status']);
+        });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('medical_referrals');
         Schema::dropIfExists('appointment_status_histories');
         DB::statement('DROP INDEX IF EXISTS appointments_active_slot_unique');
         Schema::dropIfExists('appointments');

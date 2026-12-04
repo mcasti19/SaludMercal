@@ -28,6 +28,7 @@ class DatabaseSeeder extends Seeder
             AppointmentSeeder::class,
             MedicalLeaveSeeder::class,
             MedicalExamSeeder::class,
+            MedicalReferralSeeder::class,
         ]);
     }
 }

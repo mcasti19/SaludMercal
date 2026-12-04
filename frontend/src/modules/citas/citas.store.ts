@@ -52,6 +52,7 @@ export function mapApiAppointment(a: ApiAppointment): Cita {
     pacienteCedula: a.patient?.national_id ?? "",
     medicoId: String(a.doctor_id),
     medicoNombre: doctorName,
+    especialidadId: a.specialty_id ? String(a.specialty_id) : undefined,
     especialidad: specialtyName,
     fecha: a.scheduled_date,
     hora: a.start_time.slice(0, 5),
@@ -165,12 +166,20 @@ export const useCitasStore = create<CitasState>()((set, get) => ({
       const beneficiaryId = data.beneficiaryId
         ? parseInt(data.beneficiaryId, 10)
         : undefined;
+      const referralId = data.referralId
+        ? parseInt(data.referralId, 10)
+        : undefined;
+      const specialtyId = data.especialidadId
+        ? parseInt(data.especialidadId, 10)
+        : undefined;
       const doctorId = parseInt(data.medicoId, 10);
 
       const created = await apiCreateAppointment({
         patient_id: isNaN(patientId as number) ? null : patientId,
         beneficiary_id: isNaN(beneficiaryId as number) ? null : beneficiaryId,
+        referral_id: isNaN(referralId as number) ? null : referralId,
         doctor_id: isNaN(doctorId) ? 1 : doctorId,
+        specialty_id: isNaN(specialtyId as number) ? null : specialtyId,
         scheduled_date: data.fecha,
         start_time: data.hora,
         reason: data.motivo,

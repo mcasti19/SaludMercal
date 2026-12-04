@@ -5,6 +5,7 @@ import { OtrasSedesCard } from "./OtrasSedesCard";
 import { useCitasStore } from "@/modules/citas/citas.store";
 import { usePacientesStore } from "@/modules/pacientes/pacientes.store";
 import { useMedicosStore } from "@/modules/medicos/medicos.store";
+import { useAuthStore } from "@/modules/auth/auth.store";
 import { apiExportReports, downloadBlobAsFile } from "@/lib/api";
 import { CITA_ESTADO_CONFIG } from "@/lib/constants";
 import { CitaEstado } from "@/types";
@@ -13,26 +14,28 @@ import { BarChart3, TrendingUp, Activity, Loader2, FileSpreadsheet, FileText } f
 const ESTADOS: CitaEstado[] = ["PENDIENTE", "CONFIRMADA", "EN_ATENCION", "COMPLETADA", "CANCELADA"];
 
 export function ReportesContent() {
+  const role = useAuthStore((s) => s.user?.role);
   const { citas, isLoading: citasLoading, fetchCitas } = useCitasStore();
   const { pacientes, isLoading: pacientesLoading, fetchPacientes } = usePacientesStore();
   const { medicos, especialidades, isLoading: medicosLoading, fetchMedicos, fetchEspecialidades } = useMedicosStore();
-  const [exportingFormat, setExportingFormat] = useState<"csv" | "pdf" | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<"xlsx" | "pdf" | null>(null);
 
   useEffect(() => {
+    if (role === "MEDICO") return;
     fetchCitas();
     fetchPacientes();
     fetchMedicos();
     fetchEspecialidades();
-  }, [fetchCitas, fetchPacientes, fetchMedicos, fetchEspecialidades]);
+  }, [role, fetchCitas, fetchPacientes, fetchMedicos, fetchEspecialidades]);
 
-  const handleExport = async (format: "csv" | "pdf") => {
+  const handleExport = async (format: "xlsx" | "pdf") => {
     setExportingFormat(format);
     try {
       const blob = await apiExportReports({ format });
       const filename =
         format === "pdf"
           ? `reporte_ejecutivo_mercal_${new Date().toISOString().slice(0, 10)}.pdf`
-          : `reporte_saludmercal_${new Date().toISOString().slice(0, 10)}.csv`;
+          : `estadisticas_servicio_medico_mercal_${new Date().toISOString().slice(0, 10)}.xlsx`;
       downloadBlobAsFile(blob, filename);
     } catch {
       alert("Error al exportar el reporte. Intente nuevamente.");
@@ -92,16 +95,16 @@ export function ReportesContent() {
           )}
           <button
             type="button"
-            onClick={() => handleExport("csv")}
+            onClick={() => handleExport("xlsx")}
             disabled={exportingFormat !== null}
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/60 shadow-sm transition-all disabled:opacity-50 cursor-pointer"
           >
-            {exportingFormat === "csv" ? (
+            {exportingFormat === "xlsx" ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-500" />
             ) : (
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
             )}
-            <span>Exportar Excel (CSV)</span>
+            <span>Exportar Excel (.xlsx)</span>
           </button>
           <button
             type="button"

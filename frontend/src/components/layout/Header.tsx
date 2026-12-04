@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { EmergencyAccessButton } from "@/components/layout/EmergencyAccessButton";
+import { MercalLogo } from "@/components/shared/MercalLogo";
 
 export function Header() {
   const router = useRouter();
@@ -28,10 +29,11 @@ export function Header() {
       {/* Page title area — left side */}
       <div className="flex items-center gap-3">
         <SidebarTrigger className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white" />
+        <MercalLogo size={28} className="md:hidden" />
         <div className="w-1 h-6 rounded-full bg-gradient-to-b from-blue-500 to-cyan-500 hidden md:block" />
         <div className="hidden md:block">
           <h2 className="text-slate-900 dark:text-white font-semibold text-sm leading-tight">
-            Sistema de Salud
+            SERVICIO MEDICO MERCAL C.A.
           </h2>
           <p className="text-slate-500 dark:text-slate-400 text-xs">Mercal C.A.</p>
         </div>

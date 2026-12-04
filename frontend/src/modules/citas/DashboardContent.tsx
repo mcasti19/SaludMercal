@@ -14,21 +14,24 @@ import {
 import { useCitasStore, getTodayLocalString } from "@/modules/citas/citas.store";
 import { usePacientesStore } from "@/modules/pacientes/pacientes.store";
 import { useMedicosStore } from "@/modules/medicos/medicos.store";
+import { useAuthStore } from "@/modules/auth/auth.store";
 import { StatCard } from "@/components/shared/StatCard";
 import { CitaEstadoBadge } from "@/components/shared/CitaEstadoBadge";
 import { formatDate, formatTime } from "@/lib/utils";
 import Link from "next/link";
 
 export function DashboardContent() {
+  const role = useAuthStore((s) => s.user?.role);
   const { citas, fetchCitas } = useCitasStore();
   const { pacientes, fetchPacientes } = usePacientesStore();
   const { medicos, fetchMedicos } = useMedicosStore();
 
   useEffect(() => {
+    if (role === "MEDICO") return;
     fetchCitas();
     fetchPacientes();
     fetchMedicos();
-  }, [fetchCitas, fetchPacientes, fetchMedicos]);
+  }, [role, fetchCitas, fetchPacientes, fetchMedicos]);
 
   const today = getTodayLocalString();
   const citasHoy = citas.filter((c) => c.fecha === today);

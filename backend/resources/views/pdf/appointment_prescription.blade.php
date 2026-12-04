@@ -136,11 +136,14 @@
 <body>
     <table class="header-table">
         <tr>
-            <td style="width: 70%;">
+            <td style="width: 12%; vertical-align: middle;">
+                @include('pdf._logo')
+            </td>
+            <td style="width: 58%; vertical-align: middle;">
                 <div class="institution-title">MERCADOS DE ALIMENTOS, C.A. (MERCAL)</div>
                 <div class="department-subtitle">COORDINACIÓN DE SALUD LABORAL Y MEDICINA PREVENTIVA</div>
             </td>
-            <td style="width: 30%;">
+            <td style="width: 30%; vertical-align: middle;">
                 <div class="doc-meta">
                     <strong>N° ATENCIÓN:</strong> CON-{{ str_pad($appointment->id, 6, '0', STR_PAD_LEFT) }}<br>
                     <strong>FECHA:</strong> {{ \Carbon\Carbon::parse($appointment->scheduled_date)->format('d/m/Y') }}<br>
@@ -195,7 +198,7 @@
 @if($appointment->notes)
 {{ $appointment->notes }}
 @else
-<em>El médico tratante completó la atención sin observaciones registradas. Mantener recomendaciones de salud ocupacional.</em>
+<em>El médico tratante completó la atención sin observaciones registradas. Mantener recomendaciones de salud Laboral.</em>
 @endif
     </div>
 
@@ -226,7 +229,7 @@
     </div>
 
     <div class="footer">
-        Mercados de Alimentos C.A. (MERCAL) · Red de Servicios Médicos Ocupacionales.
+        Mercados de Alimentos C.A. (MERCAL) · Red de Servicios Médicos Laborales.
     </div>
 </body>
 </html>

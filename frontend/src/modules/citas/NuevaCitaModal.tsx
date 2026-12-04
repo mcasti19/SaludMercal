@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, AlertCircle } from "lucide-react";
+import { X, AlertCircle, ArrowRightLeft } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { citaSchema, CitaFormValues } from "@/lib/schemas";
@@ -15,10 +15,28 @@ interface NuevaCitaModalProps {
   pacientes: Paciente[];
   medicos: Medico[];
   defaultPacienteId?: string;
+  defaultSpecialtyId?: string;
+  defaultSpecialtyName?: string;
+  defaultBeneficiaryId?: string;
+  defaultMotivo?: string;
+  referralId?: string;
+  referralNote?: string;
   onSuccess?: () => void;
 }
 
-export function NuevaCitaModal({ onClose, pacientes, medicos, defaultPacienteId, onSuccess }: NuevaCitaModalProps) {
+export function NuevaCitaModal({
+  onClose,
+  pacientes,
+  medicos,
+  defaultPacienteId,
+  defaultSpecialtyId,
+  defaultSpecialtyName,
+  defaultBeneficiaryId,
+  defaultMotivo,
+  referralId,
+  referralNote,
+  onSuccess,
+}: NuevaCitaModalProps) {
   const { addCita } = useCitasStore();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [availableSlots, setAvailableSlots] = useState<string[]>(HORAS_DISPONIBLES);
@@ -36,8 +54,15 @@ export function NuevaCitaModal({ onClose, pacientes, medicos, defaultPacienteId,
       pacienteId: defaultPacienteId ?? "",
       fecha: getTodayLocalString(),
       estado: "PENDIENTE",
+      motivo: defaultMotivo ?? "",
     },
   });
+
+  const eligibleMedicos = medicos.filter(
+    (m) =>
+      m.activo &&
+      (!defaultSpecialtyId || (m.especialidadIds ?? [m.especialidadId]).includes(defaultSpecialtyId)),
+  );
 
   const medicoId = watch("medicoId");
   const fecha = watch("fecha");
@@ -85,14 +110,17 @@ export function NuevaCitaModal({ onClose, pacientes, medicos, defaultPacienteId,
       pacienteId: paciente.id,
       pacienteNombre: `${paciente.nombre} ${paciente.apellido}`,
       pacienteCedula: paciente.cedula,
+      beneficiaryId: defaultBeneficiaryId,
       medicoId: medico.id,
       medicoNombre: `Dr. ${medico.nombre} ${medico.apellido}`,
-      especialidad: medico.especialidadNombre,
+      especialidadId: defaultSpecialtyId,
+      especialidad: defaultSpecialtyName ?? medico.especialidadNombre,
       fecha: data.fecha,
       hora: data.hora,
       estado: data.estado,
       motivo: data.motivo,
       notas: data.notas,
+      referralId,
     });
 
     if (ok) {
@@ -123,6 +151,18 @@ export function NuevaCitaModal({ onClose, pacientes, medicos, defaultPacienteId,
 
         {/* Form */}
         <form onSubmit={handleSubmit(onSubmit)} id="nueva-cita-form" className="p-6 space-y-4">
+          {referralNote && (
+            <div className="p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 space-y-1">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wider">
+                <ArrowRightLeft className="w-3.5 h-3.5" />
+                Referencia Médica{defaultSpecialtyName ? ` · ${defaultSpecialtyName}` : ""}
+              </p>
+              <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                {referralNote}
+              </p>
+            </div>
+          )}
+
           {submitError && (
             <div className="flex items-center gap-2 p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-sm">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -162,10 +202,14 @@ export function NuevaCitaModal({ onClose, pacientes, medicos, defaultPacienteId,
               {...register("medicoId")}
               className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all"
             >
-              <option value="">Seleccionar médico...</option>
-              {medicos.filter(m => m.activo).map((m) => (
+              <option value="">
+                {eligibleMedicos.length === 0 && defaultSpecialtyName
+                  ? `No hay médicos activos en ${defaultSpecialtyName}`
+                  : "Seleccionar médico..."}
+              </option>
+              {eligibleMedicos.map((m) => (
                 <option key={m.id} value={m.id}>
-                  Dr. {m.nombre} {m.apellido} — {m.especialidadNombre}
+                  Dr. {m.nombre} {m.apellido} — {(m.especialidadesNombres?.length ? m.especialidadesNombres.join(", ") : m.especialidadNombre)}
                 </option>
               ))}
             </select>

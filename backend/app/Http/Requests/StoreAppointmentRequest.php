@@ -42,11 +42,13 @@ class StoreAppointmentRequest extends FormRequest
                 ->where('is_active', true)
                 ->whereNull('deleted_at')],
             'doctor_id' => ['required', 'integer', Rule::exists('doctors', 'id')->whereNull('deleted_at')],
+            'specialty_id' => ['nullable', 'integer', Rule::exists('specialties', 'id')->where('is_active', true)],
             'location_id' => ['nullable', 'integer', Rule::exists('locations', 'id')->where('is_active', true)],
             'scheduled_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'start_time' => ['required', 'date_format:H:i'],
             'reason' => ['required', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'referral_id' => ['nullable', 'integer', Rule::exists('medical_referrals', 'id')->whereNull('deleted_at')],
         ];
     }
 }

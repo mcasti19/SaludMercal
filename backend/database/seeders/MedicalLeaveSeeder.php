@@ -48,7 +48,7 @@ class MedicalLeaveSeeder extends Seeder
                 'status' => MedicalLeaveStatus::Approved,
                 'reviewed_by' => $adminUser?->id,
                 'reviewed_at' => $today->copy()->subDays(5)->addHours(2),
-                'review_notes' => 'Convalidado conforme por el Servicio Médico Ocupacional Mercal. Empleado debe reincorporarse con limitación de carga por 5 días.',
+                'review_notes' => 'Convalidado conforme por el Servicio Médico Laboral Mercal. Empleado debe reincorporarse con limitación de carga por 5 días.',
             ]
         );
 

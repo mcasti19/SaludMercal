@@ -18,13 +18,13 @@ import { useAuthStore } from "@/modules/auth/auth.store";
 import {
   BarChart3,
   CalendarClock,
-  Cross,
   FileBox,
   LayoutDashboard,
   ShieldCheck,
   Stethoscope,
   Users,
 } from "lucide-react";
+import { MercalLogo } from "@/components/shared/MercalLogo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -36,6 +36,7 @@ export function AppSidebar() {
 
   // Seguridad Lógica strictly manages access, users, and security (no clinical data)
   const isSecurityRole = user?.role === "SEGURIDAD_LOGICA";
+  const isDoctorRole = user?.role === "MEDICO";
   const canManageUsers =
     user?.role === "SUPERADMIN" || user?.role === "ADMIN" || isSecurityRole;
 
@@ -48,7 +49,28 @@ export function AppSidebar() {
           exact: false,
         },
       ]
-    : [
+    : isDoctorRole
+      ? [
+          {
+            href: "/citas",
+            label: "Citas Médicas",
+            icon: CalendarClock,
+            exact: false,
+          },
+          {
+            href: "/pacientes",
+            label: "Pacientes",
+            icon: Users,
+            exact: false,
+          },
+          {
+            href: "/reposos",
+            label: "Reposos",
+            icon: FileBox,
+            exact: false,
+          },
+        ]
+      : [
         {
           href: "/",
           label: "Dashboard",
@@ -104,21 +126,19 @@ export function AppSidebar() {
 
   return (
     <Sidebar
-      className="border-r border-slate-900 dark:border-slate-900"
+      className="border-r border-slate-200 dark:border-slate-900 bg-white dark:bg-slate-950"
       collapsible="icon"
     >
-      <SidebarHeader className="p-4 border-slate-200">
+      <SidebarHeader className="p-4 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-linear-to-br from-blue-500 to-cyan-500 shadow-lg shadow-blue-500/20 shrink-0">
-            <Cross className="w-4 h-4 text-white" />
-          </div>
+          <MercalLogo size={36} priority />
           {!collapsed && (
             <div className="overflow-hidden">
-              <p className="text-slate-900 dark:text-white font-bold text-sm leading-tight truncate">
-                SaludMercal
+              <p className="text-slate-900 dark:text-white font-bold text-xs leading-tight">
+                SERVICIO MEDICO MERCAL C.A.
               </p>
-              <p className="text-slate-500 dark:text-slate-400 text-xs truncate">
-                Sistema Médico
+              <p className="text-slate-500 dark:text-slate-400 text-[11px] truncate">
+                Gestión Médica
               </p>
             </div>
           )}
@@ -127,7 +147,7 @@ export function AppSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel className="text-slate-500 dark:text-slate-500 text-xs font-semibold uppercase tracking-wider mb-2">
+          <SidebarGroupLabel className="text-slate-400 dark:text-slate-500 text-xs font-semibold uppercase tracking-wider mb-2">
             Menú Principal
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -145,8 +165,8 @@ export function AppSidebar() {
                       className={cn(
                         "transition-all duration-200 uppercase",
                         active
-                          ? "bg-blue-50 dark:bg-linear-to-r dark:from-blue-600/30 dark:to-cyan-600/20 text-blue-600 dark:text-blue-300 hover:text-blue-700 dark:hover:text-blue-200 hover:bg-blue-100 dark:hover:bg-blue-600/30"
-                          : "text-white hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800",
+                          ? "bg-sky-50 dark:bg-linear-to-r dark:from-blue-600/30 dark:to-cyan-600/20 text-sky-700 dark:text-blue-300 hover:text-sky-800 dark:hover:text-blue-200 hover:bg-sky-100/80 dark:hover:bg-blue-600/30"
+                          : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800",
                       )}
                     >
                       <Link href={item.href}>

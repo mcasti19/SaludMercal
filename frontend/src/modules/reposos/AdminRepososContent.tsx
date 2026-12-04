@@ -2,13 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { useRepososStore } from "@/modules/reposos/reposos.store";
-import {
-  apiDownloadMedicalLeaveAttachment,
-  apiDownloadMedicalLeaveCertificate,
-  downloadBlobAsFile,
-} from "@/lib/api";
+import { useAuthStore } from "@/modules/auth/auth.store";
+import { apiDownloadMedicalLeaveAttachment } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { Reposo, ReposoEstado } from "@/types";
+import { CargarReposoModal } from "./CargarReposoModal";
 import {
   CheckCircle2,
   XCircle,
@@ -20,13 +18,17 @@ import {
   AlertCircle,
   Download,
   FileText,
+  Plus,
 } from "lucide-react";
 
 export function AdminRepososContent() {
+  const role = useAuthStore((s) => s.user?.role);
+  const canUploadManualLeave = role !== "MEDICO";
   const { reposos, isLoading, error, fetchReposos, updateEstado } = useRepososStore();
   const [filterEstado, setFilterEstado] = useState<ReposoEstado | "TODOS">("TODOS");
   const [search, setSearch] = useState("");
   const [reposoToReview, setReposoToReview] = useState<Reposo | null>(null);
+  const [showManualModal, setShowManualModal] = useState(false);
   const [notasAdmin, setNotasAdmin] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -35,19 +37,6 @@ export function AdminRepososContent() {
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
   const [isLoadingAttachment, setIsLoadingAttachment] = useState(false);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
-  const [downloadingCertId, setDownloadingCertId] = useState<string | null>(null);
-
-  const handleDownloadCertificate = async (reposo: Reposo) => {
-    try {
-      setDownloadingCertId(reposo.id);
-      const blob = await apiDownloadMedicalLeaveCertificate(reposo.id);
-      downloadBlobAsFile(blob, `constancia-reposo-${reposo.id}.pdf`);
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Error al descargar constancia");
-    } finally {
-      setDownloadingCertId(null);
-    }
-  };
 
   useEffect(() => {
     fetchReposos();
@@ -157,11 +146,23 @@ export function AdminRepososContent() {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-slate-900 dark:text-white text-2xl font-bold">Revisión de Reposos Médicos</h1>
-        <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-          Gestione y audite los reposos cargados por los empleados en tiempo real.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-slate-900 dark:text-white text-2xl font-bold">Reposos Médicos</h1>
+          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+            Cargue reposos manuscritos escaneados y audite los documentos registrados.
+          </p>
+        </div>
+        {canUploadManualLeave && (
+          <button
+            type="button"
+            onClick={() => setShowManualModal(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            Cargar Reposo Escaneado
+          </button>
+        )}
       </div>
 
       {/* Error alert banner */}
@@ -258,23 +259,8 @@ export function AdminRepososContent() {
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-medium transition-colors border border-blue-200 dark:border-blue-500/20"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          Revisar
+                          Ver / Revisar
                         </button>
-                        {reposo.estado === "APROBADO" && (
-                          <button
-                            onClick={() => handleDownloadCertificate(reposo)}
-                            disabled={downloadingCertId === reposo.id}
-                            title="Descargar Constancia Oficial (PDF)"
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium transition-colors border border-emerald-200 dark:border-emerald-500/20 disabled:opacity-50"
-                          >
-                            {downloadingCertId === reposo.id ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Download className="w-3.5 h-3.5" />
-                            )}
-                            PDF
-                          </button>
-                        )}
                       </div>
                     </td>
                   </tr>
@@ -372,24 +358,7 @@ export function AdminRepososContent() {
               </div>
             </div>
 
-            <div className="p-6 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/30 flex items-center justify-between gap-3">
-              <div>
-                {reposoToReview.estado === "APROBADO" && (
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadCertificate(reposoToReview)}
-                    disabled={downloadingCertId === reposoToReview.id}
-                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-xs font-semibold transition-colors border border-emerald-200 dark:border-emerald-500/20 disabled:opacity-50"
-                  >
-                    {downloadingCertId === reposoToReview.id ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Download className="w-3.5 h-3.5" />
-                    )}
-                    Descargar Constancia Oficial (PDF)
-                  </button>
-                )}
-              </div>
+            <div className="p-6 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/30 flex items-center justify-end gap-3">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -422,6 +391,8 @@ export function AdminRepososContent() {
           </div>
         </div>
       )}
+
+      <CargarReposoModal open={showManualModal} onClose={() => setShowManualModal(false)} />
     </div>
   );
 }

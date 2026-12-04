@@ -2,7 +2,7 @@ import { PacienteDetalleContent } from "@/modules/pacientes/PacienteDetalleConte
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Expediente de Paciente — SaludMercal",
+  title: "Expediente de Paciente — SERVICIO MEDICO MERCAL C.A.",
   description: "Historial médico, consultas clínicas y reposos del trabajador",
 };
 

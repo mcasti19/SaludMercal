@@ -14,7 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
-/** Sede groups (Sede Central + Capital + Vargas) and service commissions (comisión de servicio). */
+/** Sede groups (Sede Central + Capital + Miranda + Vargas) and service commissions (comisión de servicio). */
 class LocationGroupTest extends TestCase
 {
     use RefreshDatabase;
@@ -22,6 +22,8 @@ class LocationGroupTest extends TestCase
     private Location $central;
 
     private Location $capital;
+
+    private Location $miranda;
 
     private Location $vargas;
 
@@ -35,6 +37,7 @@ class LocationGroupTest extends TestCase
 
         $this->central = Location::factory()->create(['location_group' => 'caracas']);
         $this->capital = Location::factory()->create(['location_group' => 'caracas']);
+        $this->miranda = Location::factory()->create(['location_group' => 'caracas']);
         $this->vargas = Location::factory()->create(['location_group' => 'caracas']);
         $this->zulia = Location::factory()->create();
         $this->lara = Location::factory()->create();
@@ -98,7 +101,7 @@ class LocationGroupTest extends TestCase
             'start_time' => '09:00', 'reason' => 'Control',
         ])->assertCreated()->assertJsonPath('data.location_id', $this->capital->id);
 
-        foreach ([$this->capital, $this->central, $this->vargas] as $sede) {
+        foreach ([$this->capital, $this->central, $this->miranda, $this->vargas] as $sede) {
             $this->actAs(UserRole::Receptionist, $sede);
             $this->assertCount(1, $this->ids('/api/v1/appointments'), "sede {$sede->id}");
         }

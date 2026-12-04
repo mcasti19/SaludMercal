@@ -7,7 +7,7 @@ import { NuevoReposoModal } from "./NuevoReposoModal";
 import { FileBox, Plus, Calendar, Clock, CheckCircle2, XCircle, Loader2, AlertCircle, Download } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { Reposo, ReposoEstado } from "@/types";
-import { apiDownloadMedicalLeaveCertificate, downloadBlobAsFile } from "@/lib/api";
+import { apiDownloadMedicalLeaveAttachment, downloadBlobAsFile } from "@/lib/api";
 
 export function PortalRepososContent() {
   const { user } = useAuthStore();
@@ -15,13 +15,13 @@ export function PortalRepososContent() {
   const [showNuevo, setShowNuevo] = useState(false);
   const [downloadingCertId, setDownloadingCertId] = useState<string | null>(null);
 
-  const handleDownloadCertificate = async (reposo: Reposo) => {
+  const handleDownloadScan = async (reposo: Reposo) => {
     try {
       setDownloadingCertId(reposo.id);
-      const blob = await apiDownloadMedicalLeaveCertificate(reposo.id);
-      downloadBlobAsFile(blob, `constancia-reposo-${reposo.id}.pdf`);
+      const blob = await apiDownloadMedicalLeaveAttachment(reposo.id);
+      downloadBlobAsFile(blob, `reposo-escaneado-${reposo.id}`);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Error al descargar constancia");
+      alert(err instanceof Error ? err.message : "Error al descargar el documento escaneado");
     } finally {
       setDownloadingCertId(null);
     }
@@ -180,19 +180,19 @@ export function PortalRepososContent() {
                   </div>
                 )}
 
-                {reposo.estado === "APROBADO" && (
+                {reposo.adjuntoBase64 && (
                   <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/60 flex justify-end">
                     <button
-                      onClick={() => handleDownloadCertificate(reposo)}
+                      onClick={() => handleDownloadScan(reposo)}
                       disabled={downloadingCertId === reposo.id}
-                      className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold transition-colors border border-emerald-200 dark:border-emerald-500/20 disabled:opacity-50"
+                      className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-semibold transition-colors border border-sky-200 dark:border-sky-500/20 disabled:opacity-50"
                     >
                       {downloadingCertId === reposo.id ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
                         <Download className="w-3.5 h-3.5" />
                       )}
-                      Descargar Constancia Oficial (PDF)
+                      Ver / Descargar Reposo Escaneado
                     </button>
                   </div>
                 )}

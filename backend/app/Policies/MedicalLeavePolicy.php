@@ -35,8 +35,16 @@ class MedicalLeavePolicy
             return true;
         }
 
-        return $user->hasRole(UserRole::Admin, UserRole::Doctor)
-            && $user->canAccessLocation($leave->location_id);
+        if (! $user->canAccessLocation($leave->location_id)) {
+            return false;
+        }
+
+        if ($user->hasRole(UserRole::Admin)) {
+            return true;
+        }
+
+        return $user->hasRole(UserRole::Doctor)
+            && MedicalLeave::query()->visibleTo($user)->whereKey($leave->getKey())->exists();
     }
 
     public function delete(User $user, MedicalLeave $leave): bool

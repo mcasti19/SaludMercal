@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/sidebar";
 import { useAuthStore } from "@/modules/auth/auth.store";
 import {
-  HeartPulse,
   LayoutDashboard,
   CalendarDays,
   FileText,
@@ -23,6 +22,7 @@ import {
   User,
   LogOut,
 } from "lucide-react";
+import { MercalLogo } from "@/components/shared/MercalLogo";
 
 const NAV_ITEMS = [
   {
@@ -63,13 +63,14 @@ export function PortalSidebar() {
     <Sidebar className="border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900" collapsible="icon">
       <SidebarHeader className="p-4 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-emerald-500 shrink-0">
-            <HeartPulse className="w-5 h-5 text-white" />
-          </div>
+          <MercalLogo size={36} priority />
           {!isCollapsed && (
             <div className="flex flex-col min-w-0 transition-opacity duration-200">
-              <span className="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-emerald-600 to-teal-500 dark:from-emerald-400 dark:to-teal-300 truncate">
-                MiSaludMercal
+              <span className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
+                SERVICIO MEDICO MERCAL C.A.
+              </span>
+              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 truncate">
+                Portal del Empleado
               </span>
             </div>
           )}

@@ -20,6 +20,7 @@ import {
   UserCheck,
   Zap,
 } from "lucide-react";
+import { MercalLogo } from "@/components/shared/MercalLogo";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -185,38 +186,31 @@ export default function LoginPage() {
         {/* Imagen de fondo */}
         <Image
           src="/fondoLogin.webp"
-          alt="Fondo SaludMercal"
+          alt="Fondo SERVICIO MEDICO MERCAL C.A."
           fill
           priority
           className="object-cover object-center"
         />
 
-        {/* Overlay degradado azul profundo */}
-        <div className="absolute inset-0 bg-linear-to-br from-blue-950/90 via-blue-900/80 to-cyan-900/70" />
+        {/* Overlay degradado azul pastel suave */}
+        <div className="absolute inset-0 bg-linear-to-br from-sky-100/95 via-blue-50/90 to-cyan-50/90" />
 
         {/* Blobs decorativos */}
-        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-blue-500/20 blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-cyan-400/15 blur-3xl pointer-events-none" />
+        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-sky-300/25 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-cyan-300/20 blur-3xl pointer-events-none" />
 
         {/* Contenido */}
         <div className="relative z-10 flex flex-col justify-between h-full p-10 xl:p-14">
           {/* Parte superior: Logo */}
           <div className="flex flex-col gap-3.5">
-            <div className="relative w-40 h-40 shrink-0 drop-shadow-md transition-transform duration-200 hover:scale-105">
-              <Image
-                src="/logoMercalSalud.png"
-                alt="Logo SaludMercal"
-                width={150}
-                height={150}
-                priority
-                className="w-full h-full object-contain"
-              />
+            <div className="relative w-36 h-36 shrink-0 drop-shadow-sm transition-transform duration-200 hover:scale-105">
+              <MercalLogo size={144} priority className="w-full h-full" />
             </div>
             <div>
-              <span className="text-white font-bold text-3xl tracking-tight leading-none block">
-                SaludMercal
+              <span className="text-slate-900 font-bold text-2xl xl:text-3xl tracking-tight leading-none block">
+                SERVICIO MEDICO MERCAL C.A.
               </span>
-              <p className="text-blue-200/75 text-xl font-medium leading-none mt-1">
+              <p className="text-sky-700 text-lg font-medium leading-none mt-1.5">
                 Sistema de Gestión de Salud
               </p>
             </div>
@@ -225,21 +219,21 @@ export default function LoginPage() {
           {/* Centro: Titular principal */}
           <div className="space-y-6">
             <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-400/15 border border-cyan-400/25 backdrop-blur-sm">
-                <Activity className="w-3.5 h-3.5 text-cyan-300" />
-                <span className="text-cyan-200 text-xs font-medium tracking-wide uppercase">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-sky-500/10 border border-sky-300/60 backdrop-blur-sm">
+                <Activity className="w-3.5 h-3.5 text-sky-600" />
+                <span className="text-sky-700 text-xs font-medium tracking-wide uppercase">
                   Plataforma Oficial Mercal
                 </span>
               </div>
-              <h1 className="text-4xl xl:text-5xl font-bold text-white leading-tight tracking-tight">
+              <h1 className="text-4xl xl:text-5xl font-bold text-slate-900 leading-tight tracking-tight">
                 Tu salud,{" "}
-                <span className="text-transparent bg-clip-text bg-linear-to-r from-cyan-300 to-blue-300">
+                <span className="text-transparent bg-clip-text bg-linear-to-r from-sky-600 to-blue-600">
                   nuestra misión
                 </span>
               </h1>
-              <p className="text-blue-100/80 text-lg leading-relaxed max-w-md">
+              <p className="text-slate-600 text-lg leading-relaxed max-w-md">
                 Gestionamos tus citas médicas con tecnología al servicio del
-                bienestar de toda la familia venezolana.
+                bienestar de toda la FAMILIA MERCAL.
               </p>
             </div>
 
@@ -252,10 +246,10 @@ export default function LoginPage() {
               ].map(({ icon: Icon, label }) => (
                 <div
                   key={label}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10 backdrop-blur-sm border border-white/15"
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/80 backdrop-blur-sm border border-sky-200/80 shadow-xs"
                 >
-                  <Icon className="w-4 h-4 text-cyan-300" />
-                  <span className="text-white/90 text-sm font-medium">
+                  <Icon className="w-4 h-4 text-sky-600" />
+                  <span className="text-slate-700 text-sm font-medium">
                     {label}
                   </span>
                 </div>
@@ -266,54 +260,38 @@ export default function LoginPage() {
           {/* Parte inferior */}
           <div className="flex items-center gap-3">
             <div className="flex -space-x-2">
-              {["bg-blue-400", "bg-cyan-400", "bg-blue-300"].map((c, i) => (
+              {["bg-sky-400", "bg-cyan-400", "bg-blue-400"].map((c, i) => (
                 <div
                   key={i}
-                  className={`w-8 h-8 rounded-full ${c} border-2 border-blue-900/60 flex items-center justify-center`}
+                  className={`w-8 h-8 rounded-full ${c} border-2 border-white flex items-center justify-center`}
                 >
-                  <User className="w-3.5 h-3.5 text-blue-950" />
+                  <User className="w-3.5 h-3.5 text-white" />
                 </div>
               ))}
             </div>
-            <p className="text-blue-100/70 text-sm">
+            <p className="text-slate-600 text-sm">
               Miles de familias atendidas cada día
             </p>
           </div>
         </div>
       </div>
       {/* ── PANEL DERECHO ── */}
-      <div className="flex-1 flex flex-col justify-start lg:justify-center items-center bg-slate-950 relative overflow-y-auto py-8 sm:py-12">
+      <div className="flex-1 flex flex-col justify-start lg:justify-center items-center bg-white relative overflow-y-auto py-8 sm:py-12">
         {/* Ambient light glow */}
-        <div className="absolute top-1/4 right-10 w-96 h-96 rounded-full bg-blue-600/10 blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-10 left-10 w-80 h-80 rounded-full bg-cyan-500/10 blur-[100px] pointer-events-none" />
-
-        {/* Dynamic Grid Background */}
-        <div
-          className="absolute inset-0 opacity-[0.03] pointer-events-none"
-          style={{
-            backgroundImage: `radial-gradient(circle at 1px 1px, rgba(255,255,255,0.4) 1px, transparent 0)`,
-            backgroundSize: "24px 24px",
-          }}
-        />
+        <div className="absolute top-1/4 right-10 w-96 h-96 rounded-full bg-sky-100/70 blur-[120px] pointer-events-none" />
+        <div className="absolute bottom-10 left-10 w-80 h-80 rounded-full bg-cyan-100/60 blur-[100px] pointer-events-none" />
 
         <div className="relative z-10 w-full max-w-md px-6 sm:px-8 py-10">
           {/* Logo solo en móvil */}
           <div className="flex flex-col lg:hidden items-center justify-center gap-3.5 mb-8">
-            <div className="relative w-30 h-30 shrink-0 drop-shadow-md transition-transform duration-200 hover:scale-105">
-              <Image
-                src="/logoMercalSalud.png"
-                alt="Logo SaludMercal"
-                width={100}
-                height={100}
-                priority
-                className="w-full h-full object-contain"
-              />
+            <div className="relative w-24 h-24 shrink-0 drop-shadow-sm transition-transform duration-200 hover:scale-105">
+              <MercalLogo size={96} priority className="w-full h-full" />
             </div>
             <div className="text-center">
-              <span className="text-white font-bold text-3xl tracking-tight block">
-                SaludMercal
+              <span className="text-slate-900 font-bold text-xl tracking-tight block">
+                SERVICIO MEDICO MERCAL C.A.
               </span>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Sistema de Gestión de Salud
               </p>
             </div>
@@ -321,12 +299,9 @@ export default function LoginPage() {
 
           {/* Encabezado */}
           <div className="mb-8 text-left">
-            <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
               Iniciar Sesión
             </h2>
-            {/* <p className="text-slate-400 text-sm mt-1.5 leading-relaxed">
-              Ingresa tus credenciales para acceder al portal
-            </p> */}
           </div>
 
           <form
@@ -348,14 +323,14 @@ export default function LoginPage() {
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="login-input"
-                  className="text-xs font-semibold uppercase tracking-wider text-slate-300"
+                  className="text-xs font-semibold uppercase tracking-wider text-slate-600"
                 >
                   Usuario o Correo
                 </label>
               </div>
 
               <div className="relative group">
-                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-cyan-400 transition-colors duration-200 pointer-events-none">
+                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-sky-600 transition-colors duration-200 pointer-events-none">
                   <User className="w-4 h-4" />
                 </div>
 
@@ -369,10 +344,10 @@ export default function LoginPage() {
                   {...register("login", {
                     onChange: () => clearError(),
                   })}
-                  className={`w-full pl-10 pr-4 py-3.5 rounded-xl bg-slate-900/80 border text-slate-100 placeholder:text-slate-500 text-sm transition-all duration-200 shadow-inner focus:outline-none ${
+                  className={`w-full pl-10 pr-4 py-3.5 rounded-xl bg-slate-50 border text-slate-900 placeholder:text-slate-400 text-sm transition-all duration-200 focus:outline-none ${
                     errors.login
-                      ? "border-red-500/70 focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
-                      : "border-slate-800 hover:border-slate-700 focus:border-cyan-500/80 focus:ring-4 focus:ring-cyan-500/10"
+                      ? "border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
+                      : "border-slate-200 hover:border-slate-300 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10"
                   }`}
                 />
 
@@ -398,14 +373,14 @@ export default function LoginPage() {
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="password-input"
-                  className="text-xs font-semibold uppercase tracking-wider text-slate-300"
+                  className="text-xs font-semibold uppercase tracking-wider text-slate-600"
                 >
                   Contraseña
                 </label>
               </div>
 
               <div className="relative group">
-                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-cyan-400 transition-colors duration-200 pointer-events-none">
+                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-sky-600 transition-colors duration-200 pointer-events-none">
                   <Lock className="w-4 h-4" />
                 </div>
 
@@ -421,10 +396,10 @@ export default function LoginPage() {
                   {...register("password", {
                     onChange: () => clearError(),
                   })}
-                  className={`w-full pl-10 pr-12 py-3.5 rounded-xl bg-slate-900/80 border text-slate-100 placeholder:text-slate-500 text-sm transition-all duration-200 shadow-inner focus:outline-none ${
+                  className={`w-full pl-10 pr-12 py-3.5 rounded-xl bg-slate-50 border text-slate-900 placeholder:text-slate-400 text-sm transition-all duration-200 focus:outline-none ${
                     errors.password
-                      ? "border-red-500/70 focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
-                      : "border-slate-800 hover:border-slate-700 focus:border-cyan-500/80 focus:ring-4 focus:ring-cyan-500/10"
+                      ? "border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
+                      : "border-slate-200 hover:border-slate-300 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10"
                   }`}
                 />
 
@@ -435,7 +410,7 @@ export default function LoginPage() {
                   aria-label={
                     showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
                   }
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-200 focus:text-cyan-400 transition-colors rounded-lg focus:outline-none"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 focus:text-sky-600 transition-colors rounded-lg focus:outline-none"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" />
@@ -475,63 +450,68 @@ export default function LoginPage() {
 
           {/* ── ACCESOS RÁPIDOS DE DESARROLLO ── */}
           {SHOW_QUICK_ACCESS && (
-          <div className="mt-8 space-y-3">
-            <div className="relative flex items-center justify-center">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-800/80" />
+            <div className="mt-8 space-y-3">
+              <div className="relative flex items-center justify-center">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-slate-200" />
+                </div>
+                <div className="relative bg-white px-3 flex items-center gap-1.5 text-xs text-slate-500">
+                  <Zap className="w-3.5 h-3.5 text-sky-500" />
+                  <span className="font-medium tracking-wide">
+                    Acceso Rápido por Rol
+                  </span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-mono">
+                    DEV
+                  </span>
+                </div>
               </div>
-              <div className="relative bg-slate-950 px-3 flex items-center gap-1.5 text-xs text-slate-400">
-                <Zap className="w-3.5 h-3.5 text-cyan-400" />
-                <span className="font-medium tracking-wide">Acceso Rápido por Rol</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 font-mono">
-                  DEV
-                </span>
+
+              <p className="text-[11px] text-slate-500 text-center">
+                Haz clic en cualquier rol para ingresar automáticamente
+              </p>
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                {QUICK_ROLES.map((r) => {
+                  const Icon = r.icon;
+                  const isSelectedLoading =
+                    isLoading && activeQuickUser === r.username;
+                  return (
+                    <button
+                      key={r.username}
+                      type="button"
+                      disabled={isLoading}
+                      onClick={() => handleQuickLogin(r.username)}
+                      className={`group relative flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-sky-50/60 ${r.hoverBorder} transition-all duration-200 text-left cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed`}
+                    >
+                      <div
+                        className={`p-1.5 rounded-lg border shrink-0 transition-transform duration-200 group-hover:scale-105 ${r.badgeBg}`}
+                      >
+                        {isSelectedLoading ? (
+                          <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin block" />
+                        ) : (
+                          <Icon className="w-3.5 h-3.5" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-slate-800 group-hover:text-slate-900 truncate">
+                          {r.label}
+                        </p>
+                        <p className="text-[10px] text-slate-500 truncate">
+                          {r.detail}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-
-            <p className="text-[11px] text-slate-500 text-center">
-              Haz clic en cualquier rol para ingresar automáticamente
-            </p>
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              {QUICK_ROLES.map((r) => {
-                const Icon = r.icon;
-                const isSelectedLoading = isLoading && activeQuickUser === r.username;
-                return (
-                  <button
-                    key={r.username}
-                    type="button"
-                    disabled={isLoading}
-                    onClick={() => handleQuickLogin(r.username)}
-                    className={`group relative flex items-center gap-2.5 p-2 rounded-xl border border-slate-800/80 bg-slate-900/40 ${r.hoverBorder} transition-all duration-200 text-left cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed`}
-                  >
-                    <div className={`p-1.5 rounded-lg border shrink-0 transition-transform duration-200 group-hover:scale-105 ${r.badgeBg}`}>
-                      {isSelectedLoading ? (
-                        <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin block" />
-                      ) : (
-                        <Icon className="w-3.5 h-3.5" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-slate-200 group-hover:text-white truncate">
-                        {r.label}
-                      </p>
-                      <p className="text-[10px] text-slate-400 group-hover:text-slate-300 truncate">
-                        {r.detail}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
           )}
 
           {/* Badge Informativo */}
-          <div className="mt-8 p-3.5 rounded-xl bg-slate-900/60 border border-slate-800/80 backdrop-blur-sm">
-            <p className="text-slate-400 text-xs text-center leading-relaxed">
+          <div className="mt-8 p-3.5 rounded-xl bg-sky-50/80 border border-sky-100">
+            <p className="text-slate-600 text-xs text-center leading-relaxed">
               🔒 Utiliza tu usuario o correo{" "}
-              <span className="text-cyan-400 font-medium">@mercal.gob.ve</span>{" "}
+              <span className="text-sky-700 font-medium">@mercal.gob.ve</span>{" "}
               registrado.
             </p>
           </div>

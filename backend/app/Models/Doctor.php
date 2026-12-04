@@ -87,6 +87,26 @@ class Doctor extends Model
         $this->forceFill(['specialty_id' => $primary])->save();
     }
 
+    public function holdsSpecialty(int $specialtyId): bool
+    {
+        if ((int) $this->specialty_id === $specialtyId) {
+            return true;
+        }
+
+        return $this->relationLoaded('specialties')
+            ? $this->specialties->contains('id', $specialtyId)
+            : $this->specialties()->whereKey($specialtyId)->exists();
+    }
+
+    public function isGeneralMedicine(): bool
+    {
+        $isGeneral = static fn (?Specialty $s): bool => $s !== null && mb_strtolower($s->name) === 'medicina general';
+
+        $this->loadMissing(['specialty', 'specialties']);
+
+        return $isGeneral($this->specialty) || $this->specialties->contains($isGeneral);
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);

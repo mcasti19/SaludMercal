@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/modules/auth/auth.store";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { MercalLogo } from "@/components/shared/MercalLogo";
 import { Bell, Search, User, Settings, LogOut, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -24,8 +25,9 @@ export function PortalHeader() {
         <div className="flex items-center justify-center w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-colors">
           <SidebarTrigger />
         </div>
-        <div className="hidden md:flex items-center px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg text-slate-500 dark:text-slate-400 text-sm">
-          <span className="font-medium">Portal del Empleado</span>
+        <MercalLogo size={28} className="md:hidden" />
+        <div className="hidden md:flex items-center px-3 py-1.5 bg-sky-50 dark:bg-slate-800 rounded-lg text-slate-700 dark:text-slate-300 text-sm border border-sky-100 dark:border-slate-700">
+          <span className="font-semibold text-xs">SERVICIO MEDICO MERCAL C.A. · Portal del Empleado</span>
         </div>
       </div>
 

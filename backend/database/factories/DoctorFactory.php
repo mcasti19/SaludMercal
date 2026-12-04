@@ -16,7 +16,14 @@ class DoctorFactory extends Factory
     {
         return [
             'location_id' => fn () => \Database\Factories\LocationFactory::defaultId(),
-            'specialty_id' => Specialty::factory(),
+            'specialty_id' => fn () => Specialty::firstOrCreate(
+                ['name' => 'Medicina General'],
+                [
+                    'description' => 'Atención médica primaria y preventiva.',
+                    'requires_referral' => false,
+                    'is_active' => true,
+                ]
+            )->id,
             'national_id' => 'V-'.fake()->unique()->numberBetween(5_000_000, 35_000_000),
             'license_number' => 'MPPS-'.fake()->unique()->numerify('######'),
             'first_name' => fake()->firstName(),

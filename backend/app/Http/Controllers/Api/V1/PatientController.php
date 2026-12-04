@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PatientRequest;
 use App\Http\Resources\PatientResource;
@@ -30,20 +31,28 @@ class PatientController extends Controller
         return PatientResource::collection($patients);
     }
 
-    public function show(Patient $patient): PatientResource
+    public function show(Request $request, Patient $patient): PatientResource
     {
         $this->authorize('view', $patient);
+
+        $user = $request->user();
+        $isDoctor = $user->hasRole(UserRole::Doctor);
 
         return new PatientResource(
             $patient->load([
                 'department',
                 'location',
                 'beneficiaries' => fn ($q) => $q->orderBy('id'),
-                'appointments' => fn ($q) => $q->orderByDesc('scheduled_date')->orderByDesc('start_time'),
+                'appointments' => fn ($q) => $q
+                    ->when($isDoctor, fn ($aq) => $aq->visibleTo($user))
+                    ->orderByDesc('scheduled_date')
+                    ->orderByDesc('start_time'),
                 'appointments.doctor.specialty',
                 'appointments.location',
                 'appointments.beneficiary',
-                'medicalLeaves' => fn ($q) => $q->orderByDesc('start_date'),
+                'medicalLeaves' => fn ($q) => $q
+                    ->when($isDoctor, fn ($lq) => $lq->visibleTo($user))
+                    ->orderByDesc('start_date'),
                 'medicalLeaves.doctor',
                 'medicalLeaves.reviewer',
             ])

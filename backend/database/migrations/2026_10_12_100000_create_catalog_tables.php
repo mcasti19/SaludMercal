@@ -35,6 +35,7 @@ return new class extends Migration
             $table->id();
             $table->string('name')->unique();
             $table->text('description')->nullable();
+            $table->boolean('requires_referral')->default(true);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });

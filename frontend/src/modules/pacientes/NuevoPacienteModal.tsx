@@ -105,11 +105,40 @@ export function NuevoPacienteModal({
   // Identity data imported from the employee directory cannot be edited by hand.
   const locked = paciente?.fuente === "directory";
 
+  const calculateAgeYears = (isoDate: string): number | null => {
+    const parts = isoDate.split("-").map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+    const [year, month, day] = parts;
+    const today = new Date();
+    let age = today.getFullYear() - year;
+    const mDiff = today.getMonth() + 1 - month;
+    if (mDiff < 0 || (mDiff === 0 && today.getDate() < day)) {
+      age -= 1;
+    }
+    return age;
+  };
+
   const handleAddBeneficiaryToList = () => {
     setBFormError(null);
     if (!newBForm.first_name.trim() || !newBForm.last_name.trim()) {
       setBFormError("Nombre y apellido del familiar son requeridos");
       return;
+    }
+
+    if (newBForm.relationship === "hijo" || newBForm.relationship === "hija") {
+      if (!newBForm.birth_date) {
+        setBFormError("La fecha de nacimiento es obligatoria para hijos beneficiarios");
+        return;
+      }
+      const age = calculateAgeYears(newBForm.birth_date);
+      if (age === null || age < 0) {
+        setBFormError("La fecha de nacimiento del hijo beneficiario no puede ser futura");
+        return;
+      }
+      if (age > 25) {
+        setBFormError("Los hijos beneficiarios deben tener una edad máxima de 25 años");
+        return;
+      }
     }
 
     const newBeneficiary: Beneficiario = {
@@ -175,18 +204,22 @@ export function NuevoPacienteModal({
 
   const activeBeneficiaries = beneficiaries.filter((b) => !b._delete);
 
+  const modalInputCls =
+    "w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-500/80 focus:ring-2 focus:ring-blue-500/20 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-400 dark:placeholder:text-slate-600";
+  const modalLabelCls = "block text-xs font-medium text-slate-700 dark:text-slate-700 dark:text-slate-300";
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-hidden">
       <div
-        className="absolute inset-0 bg-black/75 backdrop-blur-md"
+        className="absolute inset-0 bg-slate-900/40 dark:bg-black/75 backdrop-blur-sm"
         onClick={onClose}
       />
 
-      <div className="relative bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* ── CABECERA ── */}
-        <div className="px-6 sm:px-8 py-5 border-b border-slate-800 bg-slate-950/70 flex items-center justify-between">
+        <div className="px-6 sm:px-8 py-5 border-b border-slate-100 dark:border-slate-800 bg-sky-50/70 dark:bg-slate-950/70 flex items-center justify-between">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-lg shadow-cyan-500/20 shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-sky-500/20 shrink-0">
               {paciente ? (
                 `${paciente.nombre[0]}${paciente.apellido[0]}`
               ) : (
@@ -194,15 +227,15 @@ export function NuevoPacienteModal({
               )}
             </div>
             <div className="min-w-0">
-              <h2 className="text-white font-bold text-lg sm:text-xl truncate">
+              <h2 className="text-slate-900 dark:text-white font-bold text-lg sm:text-xl truncate">
                 {isEditing
                   ? `Editar Expediente: ${paciente.nombre} ${paciente.apellido}`
                   : "Registrar Nuevo Paciente"}
               </h2>
-              <p className="text-slate-400 text-xs flex items-center gap-2 mt-0.5">
+              <p className="text-slate-500 dark:text-slate-400 text-xs flex items-center gap-2 mt-0.5">
                 {paciente ? (
                   <>
-                    <span className="font-mono text-cyan-400">
+                    <span className="font-mono text-blue-600 dark:text-cyan-400">
                       {paciente.cedula}
                     </span>
                     <span>•</span>
@@ -218,7 +251,7 @@ export function NuevoPacienteModal({
           <button
             id="paciente-modal-close-btn"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -239,7 +272,7 @@ export function NuevoPacienteModal({
 
           {/* ── SECCIÓN 1: DATOS PERSONALES Y CONTACTO ── */}
           <div className="space-y-4">
-            <div className="flex items-center gap-2 text-cyan-400 font-semibold text-sm uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-sky-700 dark:text-cyan-400 font-semibold text-sm uppercase tracking-wider">
               <User className="w-4 h-4" />
               <span>1. Identidad y Datos Personales</span>
             </div>
@@ -247,14 +280,14 @@ export function NuevoPacienteModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {/* Nombre */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-300">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Nombre <span className="text-red-400">*</span>
                 </label>
                 <input
                   id="paciente-nombre-input"
                   {...register("nombre")}
                   readOnly={locked}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all placeholder:text-slate-600"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-600"
                   placeholder="Ej. Juan Carlos"
                 />
                 {errors.nombre && (
@@ -266,14 +299,14 @@ export function NuevoPacienteModal({
 
               {/* Apellido */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-300">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Apellido <span className="text-red-400">*</span>
                 </label>
                 <input
                   id="paciente-apellido-input"
                   {...register("apellido")}
                   readOnly={locked}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all placeholder:text-slate-600"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-600"
                   placeholder="Ej. Pérez Gómez"
                 />
                 {errors.apellido && (
@@ -285,7 +318,7 @@ export function NuevoPacienteModal({
 
               {/* Cédula */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-300">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Cédula de Identidad <span className="text-red-400">*</span>
                 </label>
                 <input
@@ -293,7 +326,7 @@ export function NuevoPacienteModal({
                   {...register("cedula")}
                   placeholder="V-18765432"
                   disabled={isEditing}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-mono"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-mono"
                 />
                 {errors.cedula && (
                   <p className="text-red-400 text-xs">
@@ -304,7 +337,7 @@ export function NuevoPacienteModal({
 
               {/* Fecha de Nacimiento */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-300">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Fecha de Nacimiento <span className="text-red-400">*</span>
                 </label>
                 <input
@@ -312,7 +345,7 @@ export function NuevoPacienteModal({
                   type="date"
                   {...register("fechaNacimiento")}
                   readOnly={locked}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all"
                 />
                 {errors.fechaNacimiento && (
                   <p className="text-red-400 text-xs">
@@ -323,14 +356,14 @@ export function NuevoPacienteModal({
 
               {/* Teléfono */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-300">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Teléfono <span className="text-red-400">*</span>
                 </label>
                 <input
                   id="paciente-telefono-input"
                   {...register("telefono")}
                   placeholder="0414-2345678"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all placeholder:text-slate-600"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-600"
                 />
                 {errors.telefono && (
                   <p className="text-red-400 text-xs">
@@ -341,7 +374,7 @@ export function NuevoPacienteModal({
 
               {/* Email */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-300">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Correo Electrónico <span className="text-red-400">*</span>
                 </label>
                 <input
@@ -349,7 +382,7 @@ export function NuevoPacienteModal({
                   type="email"
                   {...register("email")}
                   placeholder="empleado@mercal.gob.ve"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all placeholder:text-slate-600"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-600"
                 />
                 {errors.email && (
                   <p className="text-red-400 text-xs">{errors.email.message}</p>
@@ -358,11 +391,11 @@ export function NuevoPacienteModal({
             </div>
           </div>
 
-          <div className="h-px bg-slate-800/80" />
+          <div className="h-px bg-slate-200 dark:bg-slate-800/80" />
 
           {/* ── SECCIÓN 2: ASIGNACIÓN INSTITUCIONAL ── */}
           <div className="space-y-4">
-            <div className="flex items-center gap-2 text-blue-400 font-semibold text-sm uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-blue-700 dark:text-blue-400 font-semibold text-sm uppercase tracking-wider">
               <Building2 className="w-4 h-4" />
               <span>2. Asignación Institucional</span>
             </div>
@@ -370,7 +403,7 @@ export function NuevoPacienteModal({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {/* Departamento */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-300">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Departamento <span className="text-red-400">*</span>
                 </label>
                 <select
@@ -378,7 +411,7 @@ export function NuevoPacienteModal({
                   {...register("departamento")}
                   aria-readonly={locked}
                   tabIndex={locked ? -1 : undefined}
-                  className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all ${locked ? "pointer-events-none opacity-60" : ""}`}
+                  className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all ${locked ? "pointer-events-none opacity-60" : ""}`}
                 >
                   <option value="">Seleccionar departamento...</option>
                   {(departments.length > 0
@@ -399,7 +432,7 @@ export function NuevoPacienteModal({
 
               {/* Cargo */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-300">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Cargo / Posición
                 </label>
                 <input
@@ -407,19 +440,19 @@ export function NuevoPacienteModal({
                   {...register("cargo")}
                   readOnly={locked}
                   placeholder="Ej. Analista de Operaciones"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all placeholder:text-slate-600"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-600"
                 />
               </div>
 
               {/* Estado */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-300">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Estado del Empleado
                 </label>
                 <select
                   id="paciente-estado-select"
                   {...register("estado")}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all"
                 >
                   <option value="ACTIVO">Activo</option>
                   <option value="INACTIVO">Inactivo</option>
@@ -428,11 +461,11 @@ export function NuevoPacienteModal({
             </div>
           </div>
 
-          <div className="h-px bg-slate-800/80" />
+          <div className="h-px bg-slate-200 dark:bg-slate-800/80" />
 
           {/* ── SECCIÓN 3: FICHA MÉDICA Y DE EMERGENCIA ── */}
           <div className="space-y-4">
-            <div className="flex items-center gap-2 text-rose-400 font-semibold text-sm uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-semibold text-sm uppercase tracking-wider">
               <HeartPulse className="w-4 h-4" />
               <span>3. Ficha Médica & Contacto de Emergencia</span>
             </div>
@@ -440,7 +473,7 @@ export function NuevoPacienteModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {/* Tipo de Sangre */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                   <Droplet className="w-3.5 h-3.5 text-rose-400" />
                   Grupo Sanguíneo
                 </label>
@@ -455,8 +488,8 @@ export function NuevoPacienteModal({
                         className={cn(
                           "py-2 text-xs font-bold rounded-xl border transition-all text-center",
                           isSelected
-                            ? "bg-rose-500/20 border-rose-500 text-rose-300 ring-2 ring-rose-500/20"
-                            : "bg-slate-950/40 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200",
+                            ? "bg-rose-50 dark:bg-rose-500/20 border-rose-400 dark:border-rose-500 text-rose-700 dark:text-rose-300 ring-2 ring-rose-500/20"
+                            : "bg-slate-50 dark:bg-slate-950/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700",
                         )}
                       >
                         {type}
@@ -468,33 +501,33 @@ export function NuevoPacienteModal({
 
               {/* Nombre de Contacto de Emergencia */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-300">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Contacto de Emergencia (Nombre)
                 </label>
                 <input
                   id="paciente-emergencia-nombre-input"
                   {...register("contactoEmergenciaNombre")}
                   placeholder="Ej. Carmen Gómez (Madre)"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-white text-sm focus:outline-none focus:border-rose-500/80 focus:ring-2 focus:ring-rose-500/20 transition-all placeholder:text-slate-600"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-rose-500/80 focus:ring-2 focus:ring-rose-500/20 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-600"
                 />
               </div>
 
               {/* Teléfono de Contacto de Emergencia */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-slate-300">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Teléfono de Emergencia
                 </label>
                 <input
                   id="paciente-emergencia-telefono-input"
                   {...register("contactoEmergenciaTelefono")}
                   placeholder="Ej. 0412-9988776"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-white text-sm focus:outline-none focus:border-rose-500/80 focus:ring-2 focus:ring-rose-500/20 transition-all placeholder:text-slate-600"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-rose-500/80 focus:ring-2 focus:ring-rose-500/20 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-600"
                 />
               </div>
 
               {/* Alergias */}
               <div className="sm:col-span-2 lg:col-span-3 space-y-1.5">
-                <label className="block text-xs font-medium text-slate-300">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Alergias Conocidas y Condiciones Relevantes
                 </label>
                 <textarea
@@ -502,22 +535,22 @@ export function NuevoPacienteModal({
                   {...register("alergias")}
                   rows={2}
                   placeholder="Ej. Alergia a la Penicilina, AINEs, polen, asmático..."
-                  className="w-full px-3.5 py-2 rounded-xl bg-slate-950/60 border border-slate-800 text-white text-sm focus:outline-none focus:border-rose-500/80 focus:ring-2 focus:ring-rose-500/20 transition-all placeholder:text-slate-600 resize-none"
+                  className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-rose-500/80 focus:ring-2 focus:ring-rose-500/20 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-600 resize-none"
                 />
               </div>
             </div>
           </div>
 
-          <div className="h-px bg-slate-800/80" />
+          <div className="h-px bg-slate-200 dark:bg-slate-800/80" />
 
           {/* ── SECCIÓN 4: NÚCLEO FAMILIAR / BENEFICIARIOS DIRECTOS ── */}
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <div className="flex items-center gap-2 text-emerald-400 font-semibold text-sm uppercase tracking-wider">
+                <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold text-sm uppercase tracking-wider">
                   <Users className="w-4 h-4" />
                   <span>4. Núcleo Familiar / Beneficiarios Directos</span>
-                  <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300">
+                  <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 text-emerald-700 dark:text-emerald-300">
                     {activeBeneficiaries.length}
                   </span>
                 </div>
@@ -531,7 +564,7 @@ export function NuevoPacienteModal({
                 <button
                   type="button"
                   onClick={() => setShowAddBeneficiary(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-semibold transition-all shadow-sm shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-xs font-semibold transition-all shadow-sm shrink-0"
                 >
                   <Plus className="w-4 h-4" />
                   Agregar Familiar
@@ -541,9 +574,9 @@ export function NuevoPacienteModal({
 
             {/* Formulario Inline para Agregar Familiar */}
             {showAddBeneficiary && (
-              <div className="p-4 sm:p-5 rounded-2xl bg-slate-950/90 border border-emerald-500/30 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50/50 dark:bg-slate-950/90 border border-emerald-200 dark:border-emerald-500/30 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5" />
                     Nuevo Familiar Beneficiario
                   </span>
@@ -553,7 +586,7 @@ export function NuevoPacienteModal({
                       setShowAddBeneficiary(false);
                       setBFormError(null);
                     }}
-                    className="text-slate-500 hover:text-slate-300 text-xs"
+                    className="text-slate-500 hover:text-slate-700 dark:text-slate-300 text-xs"
                   >
                     ✕ Cancelar
                   </button>
@@ -568,7 +601,7 @@ export function NuevoPacienteModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {/* Parentesco */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-slate-300">
+                    <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
                       Parentesco *
                     </label>
                     <select
@@ -580,7 +613,7 @@ export function NuevoPacienteModal({
                             .value as ParentescoBeneficiario,
                         })
                       }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-500"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-emerald-500"
                     >
                       {RELATIONSHIP_OPTIONS.map((r) => (
                         <option key={r.value} value={r.value}>
@@ -592,7 +625,7 @@ export function NuevoPacienteModal({
 
                   {/* Nombres */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-slate-300">
+                    <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
                       Nombres *
                     </label>
                     <input
@@ -602,13 +635,13 @@ export function NuevoPacienteModal({
                       onChange={(e) =>
                         setNewBForm({ ...newBForm, first_name: e.target.value })
                       }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-500"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   {/* Apellidos */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-slate-300">
+                    <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
                       Apellidos *
                     </label>
                     <input
@@ -618,13 +651,13 @@ export function NuevoPacienteModal({
                       onChange={(e) =>
                         setNewBForm({ ...newBForm, last_name: e.target.value })
                       }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-500"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   {/* Cédula */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-slate-300">
+                    <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
                       Cédula (opcional si es menor)
                     </label>
                     <input
@@ -637,14 +670,14 @@ export function NuevoPacienteModal({
                           national_id: e.target.value,
                         })
                       }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-emerald-500"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-mono focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   {/* Fecha Nacimiento */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-slate-300">
-                      Fecha de Nacimiento
+                    <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                      Fecha de Nacimiento{(newBForm.relationship === "hijo" || newBForm.relationship === "hija") ? " * (máx. 25 años)" : ""}
                     </label>
                     <input
                       type="date"
@@ -652,13 +685,13 @@ export function NuevoPacienteModal({
                       onChange={(e) =>
                         setNewBForm({ ...newBForm, birth_date: e.target.value })
                       }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-500"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   {/* Género */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-slate-300">
+                    <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
                       Género
                     </label>
                     <select
@@ -666,7 +699,7 @@ export function NuevoPacienteModal({
                       onChange={(e) =>
                         setNewBForm({ ...newBForm, gender: e.target.value })
                       }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-500"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-emerald-500"
                     >
                       <option value="M">Masculino</option>
                       <option value="F">Femenino</option>
@@ -675,7 +708,7 @@ export function NuevoPacienteModal({
 
                   {/* Teléfono */}
                   <div className="space-y-1 sm:col-span-2">
-                    <label className="text-[11px] font-medium text-slate-300">
+                    <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
                       Teléfono (opcional)
                     </label>
                     <input
@@ -685,7 +718,7 @@ export function NuevoPacienteModal({
                       onChange={(e) =>
                         setNewBForm({ ...newBForm, phone: e.target.value })
                       }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-500"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                 </div>
@@ -694,7 +727,7 @@ export function NuevoPacienteModal({
                   <button
                     type="button"
                     onClick={() => setShowAddBeneficiary(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-800 text-slate-400 hover:text-white text-xs font-medium"
+                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:text-white text-xs font-medium"
                   >
                     Cancelar
                   </button>
@@ -711,7 +744,7 @@ export function NuevoPacienteModal({
 
             {/* Listado de Beneficiarios Registrados */}
             {activeBeneficiaries.length === 0 ? (
-              <div className="p-6 rounded-2xl border border-dashed border-slate-800 text-center">
+              <div className="p-6 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-center">
                 <Users className="w-8 h-8 text-slate-600 mx-auto mb-2" />
                 <p className="text-slate-400 text-xs font-medium">
                   No hay familiares directos registrados aún para este paciente.
@@ -731,15 +764,15 @@ export function NuevoPacienteModal({
 
                   const badgeColor =
                     b.relationship === "conyuge"
-                      ? "bg-purple-500/10 text-purple-300 border-purple-500/20"
+                      ? "bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-500/20"
                       : b.relationship === "hijo" || b.relationship === "hija"
-                        ? "bg-sky-500/10 text-sky-300 border-sky-500/20"
-                        : "bg-amber-500/10 text-amber-300 border-amber-500/20";
+                        ? "bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/20"
+                        : "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/20";
 
                   return (
                     <div
                       key={index}
-                      className="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800 flex items-start justify-between gap-3 group hover:border-slate-700 transition-all"
+                      className="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 group hover:border-slate-700 transition-all"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
@@ -750,7 +783,7 @@ export function NuevoPacienteModal({
                           </span>
                         </div>
 
-                        <p className="text-white font-semibold text-sm mt-1.5 truncate">
+                        <p className="text-slate-900 dark:text-white font-semibold text-sm mt-1.5 truncate">
                           {b.first_name} {b.last_name}
                         </p>
 
@@ -790,7 +823,7 @@ export function NuevoPacienteModal({
         </form>
 
         {/* ── PIE DE ACCIONES ── */}
-        <div className="px-6 sm:px-8 py-4 border-t border-slate-800 bg-slate-950/80 flex items-center justify-between gap-4">
+        <div className="px-6 sm:px-8 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/80 flex items-center justify-between gap-4">
           <div className="text-xs text-slate-500 hidden sm:block">
             {isEditing
               ? "Los cambios se reflejarán de inmediato en el portal del empleado"
@@ -802,7 +835,7 @@ export function NuevoPacienteModal({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800/80 text-sm font-medium transition-colors"
+              className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl border border-slate-800 text-slate-700 dark:text-slate-300 hover:text-white hover:bg-slate-200 dark:bg-slate-800/80 text-sm font-medium transition-colors"
             >
               Cancelar
             </button>

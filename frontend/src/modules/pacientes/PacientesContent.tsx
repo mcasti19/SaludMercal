@@ -25,6 +25,9 @@ export function PacientesContent() {
   } = usePacientesStore();
   const role = useAuthStore((s) => s.user?.role);
   const canRegisterCommission = role === "RECEPCION" || role === "ADMIN";
+  const canCreatePatient = role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
+  const canEditOrDeletePatient = role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
+  const canDeletePatient = role === "ADMIN" || role === "SUPERADMIN";
   const canRegisterManually = role === "ADMIN" || role === "SUPERADMIN";
   const [showSearch, setShowSearch] = useState(false);
   const [showCommission, setShowCommission] = useState(false);
@@ -82,14 +85,16 @@ export function PacientesContent() {
             Comisión de servicio
           </button>
         )}
-        <button
-          id="pacientes-nuevo-btn"
-          onClick={() => setShowSearch(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold hover:from-blue-400 hover:to-cyan-400 transition-all shadow-lg shadow-blue-500/20 shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          Nuevo Paciente
-        </button>
+        {canCreatePatient && (
+          <button
+            id="pacientes-nuevo-btn"
+            onClick={() => setShowSearch(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold hover:from-blue-400 hover:to-cyan-400 transition-all shadow-lg shadow-blue-500/20 shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            Nuevo Paciente
+          </button>
+        )}
       </div>
 
       {/* Search */}
@@ -210,7 +215,7 @@ export function PacientesContent() {
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                        {p.enComision ? (
+                        {p.enComision || !canEditOrDeletePatient ? (
                           <span className="text-xs text-slate-500">Solo lectura</span>
                         ) : (<>
                         <button
@@ -224,18 +229,20 @@ export function PacientesContent() {
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (confirm(`¿Eliminar a ${p.nombre} ${p.apellido}?`)) {
-                              deletePaciente(p.id);
-                            }
-                          }}
-                          className="p-1.5 rounded-lg bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 text-red-600 dark:text-red-400 transition-colors"
-                          title="Eliminar"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {canDeletePatient && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (confirm(`¿Eliminar a ${p.nombre} ${p.apellido}?`)) {
+                                deletePaciente(p.id);
+                              }
+                            }}
+                            className="p-1.5 rounded-lg bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 text-red-600 dark:text-red-400 transition-colors"
+                            title="Eliminar"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         </>)}
                       </div>
                     </td>

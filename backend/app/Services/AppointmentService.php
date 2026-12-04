@@ -3,15 +3,19 @@
 namespace App\Services;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\MedicalReferralStatus;
 use App\Exceptions\InvalidStatusTransitionException;
 use App\Exceptions\SlotUnavailableException;
 use App\Models\Appointment;
 use App\Models\Doctor;
+use App\Models\MedicalReferral;
+use App\Models\Specialty;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AppointmentService
 {
@@ -61,14 +65,61 @@ class AppointmentService
     }
 
     /**
-     * @param  array{patient_id:int, doctor_id:int, scheduled_date:string, start_time:string, reason:string, notes?:?string}  $data
+     * @param  array{patient_id:int, beneficiary_id?:?int, doctor_id:int, specialty_id?:?int, scheduled_date:string, start_time:string, reason:string, notes?:?string, referral_id?:?int}  $data
      */
     public function book(array $data, User $actor): Appointment
     {
         return DB::transaction(function () use ($data, $actor) {
-            $doctor = Doctor::query()->lockForUpdate()->findOrFail($data['doctor_id']);
+            $doctor = Doctor::query()->with('specialties')->lockForUpdate()->findOrFail($data['doctor_id']);
             $date = CarbonImmutable::parse($data['scheduled_date']);
             $start = substr($data['start_time'], 0, 5);
+
+            $referral = null;
+            $requestedSpecialtyId = isset($data['specialty_id']) ? (int) $data['specialty_id'] : null;
+
+            if (! empty($data['referral_id'])) {
+                $referral = MedicalReferral::query()->lockForUpdate()->findOrFail($data['referral_id']);
+
+                if ($referral->status !== MedicalReferralStatus::Pending) {
+                    throw ValidationException::withMessages(['referral_id' => ['La referencia ya fue ubicada o cancelada.']]);
+                }
+
+                if ((int) $referral->patient_id !== (int) $data['patient_id']) {
+                    throw ValidationException::withMessages(['referral_id' => ['La referencia no corresponde al paciente seleccionado.']]);
+                }
+
+                if (array_key_exists('beneficiary_id', $data) && ($data['beneficiary_id'] !== null ? (int) $data['beneficiary_id'] : null) !== ($referral->beneficiary_id !== null ? (int) $referral->beneficiary_id : null)) {
+                    throw ValidationException::withMessages(['beneficiary_id' => ['La referencia corresponde a otro integrante del grupo familiar.']]);
+                }
+
+                if ($requestedSpecialtyId !== null && $requestedSpecialtyId !== (int) $referral->target_specialty_id) {
+                    throw ValidationException::withMessages(['specialty_id' => ['La especialidad seleccionada no coincide con la referencia médica.']]);
+                }
+
+                if (! $doctor->holdsSpecialty((int) $referral->target_specialty_id)) {
+                    throw ValidationException::withMessages(['doctor_id' => ['El médico seleccionado no atiende la especialidad referida.']]);
+                }
+
+                $specialtyId = (int) $referral->target_specialty_id;
+            } else {
+                $specialtyId = $requestedSpecialtyId ?? (int) $doctor->specialty_id;
+
+                if (! $doctor->holdsSpecialty($specialtyId)) {
+                    throw ValidationException::withMessages(['doctor_id' => ['El médico seleccionado no atiende la especialidad indicada.']]);
+                }
+            }
+
+            $beneficiaryId = array_key_exists('beneficiary_id', $data) && $data['beneficiary_id'] !== null
+                ? (int) $data['beneficiary_id']
+                : ($referral?->beneficiary_id !== null ? (int) $referral->beneficiary_id : null);
+
+            if (! $referral) {
+                $referral = $this->resolveSpecialtyEligibility(
+                    (int) $data['patient_id'],
+                    $beneficiaryId,
+                    $specialtyId
+                );
+            }
 
             $this->assertSlotIsFree($doctor, $date, $start);
             $this->assertPatientIsFree((int) $data['patient_id'], $date, $start);
@@ -76,9 +127,9 @@ class AppointmentService
             try {
                 $appointment = Appointment::create([
                     'patient_id' => $data['patient_id'],
-                    'beneficiary_id' => $data['beneficiary_id'] ?? null,
+                    'beneficiary_id' => $beneficiaryId,
                     'doctor_id' => $doctor->id,
-                    'specialty_id' => $doctor->specialty_id,
+                    'specialty_id' => $specialtyId,
                     'location_id' => $doctor->location_id,
                     'scheduled_date' => $date->toDateString(),
                     'start_time' => $start,
@@ -90,6 +141,15 @@ class AppointmentService
                 ]);
             } catch (UniqueConstraintViolationException) {
                 throw new SlotUnavailableException;
+            }
+
+            if ($referral) {
+                $referral->update([
+                    'status' => MedicalReferralStatus::Scheduled,
+                    'target_appointment_id' => $appointment->id,
+                    'scheduled_by' => $actor->id,
+                    'scheduled_at' => now(),
+                ]);
             }
 
             $this->recordHistory($appointment, null, AppointmentStatus::Pending, $actor);
@@ -189,6 +249,58 @@ class AppointmentService
         if ($conflict) {
             throw new SlotUnavailableException('The patient already has an appointment at that time.');
         }
+    }
+
+    /**
+     * Specialties marked as `requires_referral` require either an active Medicina General
+     * referral or a previously completed appointment in that specialty for the exact person
+     * (titular or specific beneficiary). Returns the pending referral to consume, if any.
+     */
+    private function resolveSpecialtyEligibility(int $patientId, ?int $beneficiaryId, int $specialtyId): ?MedicalReferral
+    {
+        $specialty = Specialty::query()->findOrFail($specialtyId);
+
+        if (! $specialty->requires_referral) {
+            return null;
+        }
+
+        $pendingReferral = MedicalReferral::query()
+            ->where('patient_id', $patientId)
+            ->when(
+                $beneficiaryId !== null,
+                fn ($q) => $q->where('beneficiary_id', $beneficiaryId),
+                fn ($q) => $q->whereNull('beneficiary_id'),
+            )
+            ->where('target_specialty_id', $specialtyId)
+            ->where('status', MedicalReferralStatus::Pending)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->first();
+
+        if ($pendingReferral) {
+            return $pendingReferral;
+        }
+
+        $hasCompletedInSpecialty = Appointment::query()
+            ->where('patient_id', $patientId)
+            ->when(
+                $beneficiaryId !== null,
+                fn ($q) => $q->where('beneficiary_id', $beneficiaryId),
+                fn ($q) => $q->whereNull('beneficiary_id'),
+            )
+            ->where('specialty_id', $specialtyId)
+            ->where('status', AppointmentStatus::Completed)
+            ->exists();
+
+        if ($hasCompletedInSpecialty) {
+            return null;
+        }
+
+        throw ValidationException::withMessages([
+            'specialty_id' => [
+                'Para solicitar una cita en esta especialidad por primera vez debe contar con una referencia de Medicina General o haber sido atendido previamente en la especialidad.',
+            ],
+        ]);
     }
 
     private function recordHistory(Appointment $appointment, ?AppointmentStatus $from, AppointmentStatus $to, User $actor, ?string $comment = null): void

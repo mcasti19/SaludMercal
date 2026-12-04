@@ -20,7 +20,8 @@ class SpecialtyController extends CatalogController
     {
         return $model->doctors()->exists()
             || $model->primaryDoctors()->exists()
-            || $model->medicalExams()->exists();
+            || $model->medicalExams()->exists()
+            || $model->medicalReferrals()->exists();
     }
 
     public function show(Specialty $specialty): CatalogResource

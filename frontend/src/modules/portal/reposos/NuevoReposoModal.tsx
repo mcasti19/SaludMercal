@@ -64,6 +64,10 @@ export function NuevoReposoModal({ open, onClose }: Props) {
 
   const onSubmit = async (data: ReposoFormValues) => {
     if (!user) return;
+    if (!selectedFile) {
+      setSubmitError("Debe adjuntar el reposo médico escaneado (PDF, JPG o PNG).");
+      return;
+    }
     setIsSubmittingForm(true);
     setSubmitError(null);
 
@@ -197,7 +201,7 @@ export function NuevoReposoModal({ open, onClose }: Props) {
 
             {/* Adjunto */}
             <div>
-              <label className={labelCls}>Documento Adjunto (Opcional)</label>
+              <label className={labelCls}>Documento Escaneado * (PDF, JPG o PNG)</label>
               <div
                 onClick={() => !isSubmittingForm && fileInputRef.current?.click()}
                 className="w-full h-32 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-2 border-dashed border-slate-300 dark:border-slate-700 flex flex-col items-center justify-center cursor-pointer hover:border-emerald-400 dark:hover:border-emerald-500 transition-colors overflow-hidden group"
@@ -216,7 +220,7 @@ export function NuevoReposoModal({ open, onClose }: Props) {
                   <div className="flex flex-col items-center text-slate-400 dark:text-slate-500 group-hover:text-emerald-500 transition-colors">
                     <ImageIcon className="w-8 h-8 mb-2" />
                     <span className="text-sm font-medium">Clic para subir constancia o reposo</span>
-                    <span className="text-xs opacity-70 mt-1">PDF, JPG o PNG (Máximo 5MB)</span>
+                    <span className="text-xs opacity-70 mt-1">PDF, JPG o PNG (Máximo 10MB)</span>
                   </div>
                 )}
               </div>

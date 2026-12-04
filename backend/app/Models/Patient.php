@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Gender;
+use App\Enums\UserRole;
 use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToLocation;
 use App\Models\Concerns\SearchesColumns;
@@ -106,6 +107,11 @@ class Patient extends Model
         return $this->hasMany(PatientBeneficiary::class);
     }
 
+    public function medicalReferrals(): HasMany
+    {
+        return $this->hasMany(MedicalReferral::class);
+    }
+
     public function scopeSearch(Builder $query, ?string $term): Builder
     {
         return $query->searchColumns($term, ['national_id', 'first_name', 'last_name', 'email']);
@@ -116,6 +122,19 @@ class Patient extends Model
     {
         if (! $user->hasClinicalAccess()) {
             return $query->whereRaw('1 = 0');
+        }
+
+        if ($user->hasRole(UserRole::Doctor)) {
+            $doctorId = $user->doctor()->value('id');
+            if (! $doctorId) {
+                return $query->whereRaw('1 = 0');
+            }
+
+            return $query->where(function (Builder $q) use ($doctorId): void {
+                $q->whereHas('appointments', fn (Builder $a) => $a->where('doctor_id', $doctorId))
+                    ->orWhereHas('medicalLeaves', fn (Builder $l) => $l->where('doctor_id', $doctorId))
+                    ->orWhereHas('medicalReferrals', fn (Builder $r) => $r->where('referring_doctor_id', $doctorId));
+            });
         }
 
         return $user->role->isStaff() || $user->isDeveloper() ? $query : $query->where('user_id', $user->id);

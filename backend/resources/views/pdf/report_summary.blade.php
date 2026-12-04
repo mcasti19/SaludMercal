@@ -118,11 +118,14 @@
 <body>
     <table class="header-table">
         <tr>
-            <td style="width: 70%;">
-                <div class="institution-title">MERCADOS DE ALIMENTOS, C.A. (MERCAL)</div>
-                <div class="department-subtitle">GERENCIA DE RECURSOS HUMANOS · GESTIÓN DE SALUD OCUPACIONAL</div>
+            <td style="width: 12%; vertical-align: middle;">
+                @include('pdf._logo')
             </td>
-            <td style="width: 30%;">
+            <td style="width: 58%; vertical-align: middle;">
+                <div class="institution-title">MERCADOS DE ALIMENTOS, C.A. (MERCAL)</div>
+                <div class="department-subtitle">SERVICIO MEDICO MERCAL C.A. · GESTIÓN DE SALUD LABORAL</div>
+            </td>
+            <td style="width: 30%; vertical-align: middle;">
                 <div class="doc-meta">
                     <strong>PERÍODO:</strong> {{ \Carbon\Carbon::parse($from)->format('d/m/Y') }} al {{ \Carbon\Carbon::parse($to)->format('d/m/Y') }}<br>
                     <strong>GENERADO:</strong> {{ $generatedAt->format('d/m/Y H:i') }}
@@ -250,7 +253,7 @@
     </table>
 
     <div class="footer">
-        Mercados de Alimentos C.A. (MERCAL) · Sistema SaludMercal · Reporte Confidencial de Gestión.
+        Mercados de Alimentos C.A. (MERCAL) · SERVICIO MEDICO MERCAL C.A. · Reporte Confidencial de Gestión.
     </div>
 </body>
 </html>

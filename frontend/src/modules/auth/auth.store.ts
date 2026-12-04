@@ -11,6 +11,7 @@ export const ADMIN_ROLES = ["SUPERADMIN", "SEGURIDAD_LOGICA", "DESARROLLADOR", "
 /** Retorna la ruta de inicio según el rol del usuario */
 export function getRedirectPath(role: AuthUser["role"]): string {
   if (role === "SEGURIDAD_LOGICA") return "/usuarios";
+  if (role === "MEDICO") return "/citas";
   return (ADMIN_ROLES as readonly string[]).includes(role) ? "/" : "/portal";
 }
 

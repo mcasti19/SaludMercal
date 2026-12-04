@@ -1,22 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import { X, AlertCircle } from "lucide-react";
+import { X, AlertCircle, ArrowRightLeft } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { citaSchema, CitaFormValues } from "@/lib/schemas";
 import { useCitasStore } from "@/modules/citas/citas.store";
+import { useAuthStore } from "@/modules/auth/auth.store";
 import { Cita, CitaEstado } from "@/types";
 import { HORAS_DISPONIBLES, CITA_ESTADO_CONFIG } from "@/lib/constants";
 
 interface EditarCitaModalProps {
   cita: Cita;
   onClose: () => void;
+  onRefer?: (cita: Cita) => void;
 }
 
-export function EditarCitaModal({ cita, onClose }: EditarCitaModalProps) {
+export function EditarCitaModal({ cita, onClose, onRefer }: EditarCitaModalProps) {
   const { updateCita } = useCitasStore();
+  const role = useAuthStore((s) => s.user?.role);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const canRefer =
+    Boolean(onRefer) &&
+    cita.especialidad.trim().toLowerCase() === "medicina general" &&
+    (cita.estado === "EN_ATENCION" || cita.estado === "COMPLETADA") &&
+    (role === "MEDICO" || role === "ADMIN" || role === "SUPERADMIN");
 
   const {
     register,
@@ -170,29 +178,44 @@ export function EditarCitaModal({ cita, onClose }: EditarCitaModalProps) {
           </div>
 
           {/* Actions */}
-          <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:text-white text-sm font-medium transition-colors"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              id="editar-cita-submit-btn"
-              disabled={isSubmitting}
-              className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold hover:from-blue-400 hover:to-cyan-400 transition-all disabled:opacity-60 flex items-center justify-center gap-2"
-            >
-              {isSubmitting ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Guardando...
-                </>
-              ) : (
-                "Guardar Cambios"
-              )}
-            </button>
+          <div className="space-y-2.5 pt-2">
+            {canRefer && onRefer && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onRefer(cita);
+                }}
+                className="w-full py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <ArrowRightLeft className="w-4 h-4" />
+                Referir Paciente a Otra Especialidad
+              </button>
+            )}
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:text-white text-sm font-medium transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                id="editar-cita-submit-btn"
+                disabled={isSubmitting}
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold hover:from-blue-400 hover:to-cyan-400 transition-all disabled:opacity-60 flex items-center justify-center gap-2"
+              >
+                {isSubmitting ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Guardando...
+                  </>
+                ) : (
+                  "Guardar Cambios"
+                )}
+              </button>
+            </div>
           </div>
         </form>
       </div>

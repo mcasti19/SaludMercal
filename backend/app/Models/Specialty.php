@@ -11,11 +11,14 @@ class Specialty extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'description', 'is_active'];
+    protected $fillable = ['name', 'description', 'requires_referral', 'is_active'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return [
+            'requires_referral' => 'boolean',
+            'is_active' => 'boolean',
+        ];
     }
 
     /** Doctors that hold this specialty (among possibly several). */
@@ -33,5 +36,10 @@ class Specialty extends Model
     public function medicalExams(): HasMany
     {
         return $this->hasMany(MedicalExam::class);
+    }
+
+    public function medicalReferrals(): HasMany
+    {
+        return $this->hasMany(MedicalReferral::class, 'target_specialty_id');
     }
 }
