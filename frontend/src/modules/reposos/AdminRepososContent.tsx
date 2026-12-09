@@ -23,7 +23,10 @@ import {
 
 export function AdminRepososContent() {
   const role = useAuthStore((s) => s.user?.role);
-  const canUploadManualLeave = role !== "MEDICO";
+  const canUploadManualLeave =
+    role === "RECEPCION" || role === "ENFERMERIA" || role === "ADMIN" || role === "SUPERADMIN";
+  const canReviewLeave =
+    role === "SUPERADMIN" || role === "ADMIN" || role === "MEDICO" || role === "RECEPCION";
   const { reposos, isLoading, error, fetchReposos, updateEstado } = useRepososStore();
   const [filterEstado, setFilterEstado] = useState<ReposoEstado | "TODOS">("TODOS");
   const [search, setSearch] = useState("");
@@ -35,6 +38,7 @@ export function AdminRepososContent() {
 
   // Attachment preview state
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
+  const [attachmentMime, setAttachmentMime] = useState<string>("");
   const [isLoadingAttachment, setIsLoadingAttachment] = useState(false);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
 
@@ -48,18 +52,21 @@ export function AdminRepososContent() {
 
     if (!reposoToReview) {
       setAttachmentUrl(null);
+      setAttachmentMime("");
       setAttachmentError(null);
       return;
     }
 
     if (!reposoToReview.adjuntoBase64) {
       setAttachmentUrl(null);
+      setAttachmentMime("");
       return;
     }
 
     // If it's already a data URI (e.g. data:image/png;base64,...), use it directly
     if (reposoToReview.adjuntoBase64.startsWith("data:")) {
       setAttachmentUrl(reposoToReview.adjuntoBase64);
+      setAttachmentMime(reposoToReview.adjuntoBase64.slice(5).split(";")[0] ?? "");
       return;
     }
 
@@ -71,6 +78,7 @@ export function AdminRepososContent() {
         const objectUrl = URL.createObjectURL(blob);
         activeObjectUrl = objectUrl;
         setAttachmentUrl(objectUrl);
+        setAttachmentMime(blob.type || "");
       })
       .catch((err) => {
         setAttachmentError(
@@ -259,7 +267,7 @@ export function AdminRepososContent() {
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-medium transition-colors border border-blue-200 dark:border-blue-500/20"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          Ver / Revisar
+                          {canReviewLeave && reposo.estado === "PENDIENTE" ? "Ver / Revisar" : "Ver documento"}
                         </button>
                       </div>
                     </td>
@@ -309,15 +317,23 @@ export function AdminRepososContent() {
                   </div>
                 ) : attachmentUrl ? (
                   <div className="w-full flex flex-col items-center gap-3">
-                    <img
-                      src={attachmentUrl}
-                      alt="Documento"
-                      className="max-w-full max-h-[350px] object-contain rounded-lg border border-slate-200 dark:border-slate-700"
-                      onError={(e) => {
-                        // If it fails rendering as an image (e.g. PDF), show download button
-                        e.currentTarget.style.display = "none";
-                      }}
-                    />
+                    {attachmentMime.includes("pdf") ? (
+                      <iframe
+                        src={attachmentUrl}
+                        title="Vista previa del reposo PDF"
+                        className="w-full h-[350px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white"
+                      />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={attachmentUrl}
+                        alt="Documento"
+                        className="max-w-full max-h-[350px] object-contain rounded-lg border border-slate-200 dark:border-slate-700"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                      />
+                    )}
                     <a
                       href={attachmentUrl}
                       download={`reposo-${reposoToReview.id}`}
@@ -349,12 +365,21 @@ export function AdminRepososContent() {
                   <textarea
                     value={notasAdmin}
                     onChange={(e) => setNotasAdmin(e.target.value)}
-                    placeholder="Observaciones de RRHH o médico auditor..."
+                    placeholder={
+                      role === "RECEPCION"
+                        ? "Ej.: Autorizado verbalmente por el médico tratante..."
+                        : "Observaciones de médico auditor o coordinación..."
+                    }
                     className="w-full bg-transparent border-0 p-0 text-sm focus:ring-0 resize-none text-slate-700 dark:text-slate-300 placeholder:text-slate-400"
                     rows={4}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !canReviewLeave || reposoToReview.estado !== "PENDIENTE"}
                   />
                 </div>
+                {role === "RECEPCION" && reposoToReview.estado === "PENDIENTE" && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 leading-relaxed">
+                    Recepción puede validar o rechazar reposos externos previa autorización verbal del médico.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -368,24 +393,28 @@ export function AdminRepososContent() {
                 >
                   Cerrar
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleReview("RECHAZADO")}
-                  disabled={isSubmitting}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-500/30 text-sm font-medium transition-colors border border-red-200 dark:border-red-500/30 disabled:opacity-50"
-                >
-                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Rechazar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleReview("APROBADO")}
-                  disabled={isSubmitting}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium transition-colors shadow-lg shadow-emerald-500/20 disabled:opacity-50"
-                >
-                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Aprobar Reposo
-                </button>
+                {canReviewLeave && reposoToReview.estado === "PENDIENTE" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleReview("RECHAZADO")}
+                      disabled={isSubmitting}
+                      className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-500/30 text-sm font-medium transition-colors border border-red-200 dark:border-red-500/30 disabled:opacity-50"
+                    >
+                      {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                      Rechazar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReview("APROBADO")}
+                      disabled={isSubmitting}
+                      className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium transition-colors shadow-lg shadow-emerald-500/20 disabled:opacity-50"
+                    >
+                      {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                      Aprobar Reposo
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>

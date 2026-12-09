@@ -15,6 +15,8 @@ class MedicalLeaveResource extends JsonResource
             'id' => $this->id,
             'patient_id' => $this->patient_id,
             'doctor_id' => $this->doctor_id,
+            'appointment_id' => $this->appointment_id,
+            'external_doctor_name' => $this->external_doctor_name,
             'patient' => new PatientResource($this->whenLoaded('patient')),
             'doctor' => new DoctorResource($this->whenLoaded('doctor')),
             'type' => $this->type->value,

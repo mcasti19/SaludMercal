@@ -9,6 +9,7 @@ import { calcularEdad } from "@/lib/utils";
 import { NuevaCitaModal } from "@/modules/citas/NuevaCitaModal";
 import { NuevaReferenciaModal } from "@/modules/citas/referencias/NuevaReferenciaModal";
 import { useReferenciasStore } from "@/modules/citas/referencias/referencias.store";
+import { CargarReposoModal } from "@/modules/reposos/CargarReposoModal";
 import { useMedicosStore } from "@/modules/medicos/medicos.store";
 import { useAuthStore } from "@/modules/auth/auth.store";
 import { Cita, ReferenciaMedica, Reposo } from "@/types";
@@ -62,6 +63,7 @@ export function PacienteDetalleContent({
   const [activeTab, setActiveTab] = useState<TabType>("citas");
   const [showEditModal, setShowEditModal] = useState(false);
   const [showNewCitaModal, setShowNewCitaModal] = useState(false);
+  const [showUploadLeaveModal, setShowUploadLeaveModal] = useState(false);
   const [referenciaToSchedule, setReferenciaToSchedule] = useState<ReferenciaMedica | null>(null);
   const [citaToRefer, setCitaToRefer] = useState<Cita | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -70,6 +72,8 @@ export function PacienteDetalleContent({
   const canEmitReferral = role === "MEDICO" || role === "ADMIN" || role === "SUPERADMIN";
   const canManagePatient = role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
   const canScheduleAppointment = role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
+  const canUploadLeave =
+    role === "RECEPCION" || role === "ENFERMERIA" || role === "ADMIN" || role === "SUPERADMIN";
   const pendingReferencias = referencias.filter(
     (r) => r.pacienteId === patientId && r.estado === "PENDIENTE",
   );
@@ -620,6 +624,18 @@ export function PacienteDetalleContent({
 
       {activeTab === "reposos" && (
         <div className="space-y-4">
+          {canUploadLeave && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowUploadLeaveModal(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Cargar Reposo Escaneado
+              </button>
+            </div>
+          )}
           {medicalLeaves.length === 0 ? (
             <div className="bg-white dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/50 rounded-2xl p-12 text-center max-w-lg mx-auto">
               <FileCheck2 className="w-12 h-12 text-slate-400 mx-auto mb-3" />
@@ -934,6 +950,12 @@ export function PacienteDetalleContent({
           }}
         />
       )}
+      <CargarReposoModal
+        open={showUploadLeaveModal}
+        onClose={() => setShowUploadLeaveModal(false)}
+        defaultPatientId={p.id}
+        onSuccess={loadData}
+      />
     </div>
   );
 }

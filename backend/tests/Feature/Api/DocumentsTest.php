@@ -6,11 +6,14 @@ use App\Enums\AppointmentStatus;
 use App\Enums\UserRole;
 use App\Models\Appointment;
 use App\Models\Doctor;
+use App\Models\Location;
 use App\Models\MedicalLeave;
 use App\Models\Patient;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -183,5 +186,102 @@ class DocumentsTest extends TestCase
             ->assertHeader('Content-Type', 'application/pdf');
 
         $this->assertNotEmpty($response->getContent());
+    }
+
+    public function test_receptionist_can_upload_post_consultation_leave_and_review_external_leaves(): void
+    {
+        Storage::fake('local');
+        $sede = Location::factory()->create();
+        $otherSede = Location::factory()->create();
+
+        $receptionist = User::factory()->role(UserRole::Receptionist)->create(['location_id' => $sede->id]);
+        $otherReceptionist = User::factory()->role(UserRole::Receptionist)->create(['location_id' => $otherSede->id]);
+
+        $doctor = Doctor::factory()->create(['location_id' => $sede->id]);
+        $empUser = User::factory()->role(UserRole::Employee)->create(['location_id' => $sede->id]);
+        $patient = Patient::factory()->create(['user_id' => $empUser->id, 'location_id' => $sede->id]);
+        $otherPatient = Patient::factory()->create(['location_id' => $otherSede->id]);
+
+        // 1. Forma 1: Employee uploads an external leave from a private doctor.
+        Sanctum::actingAs($empUser, ['employee']);
+        $externalResponse = $this->post('/api/v1/medical-leaves', [
+            'type' => 'illness',
+            'start_date' => '2026-12-10',
+            'end_date' => '2026-12-12',
+            'diagnosis' => 'Faringitis aguda atendida en clínica privada.',
+            'external_doctor_name' => 'Dr. Ernesto Rivas (Privado)',
+            'attachment' => UploadedFile::fake()->create('reposo_externo.jpg', 150, 'image/jpeg'),
+        ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.external_doctor_name', 'Dr. Ernesto Rivas (Privado)');
+
+        $externalLeaveId = $externalResponse->json('data.id');
+
+        // Receptionist in another sede cannot review it.
+        Sanctum::actingAs($otherReceptionist, ['receptionist']);
+        $this->postJson("/api/v1/medical-leaves/{$externalLeaveId}/review", [
+            'status' => 'approved',
+        ])->assertNotFound();
+
+        // Receptionist in the same sede can approve/reject it (e.g. after verbal doctor authorization).
+        Sanctum::actingAs($receptionist, ['receptionist']);
+        $this->postJson("/api/v1/medical-leaves/{$externalLeaveId}/review", [
+            'status' => 'approved',
+            'review_notes' => 'Autorizado verbalmente por el médico de guardia.',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'approved')
+            ->assertJsonPath('data.reviewed_by', $receptionist->id)
+            ->assertJsonPath('data.review_notes', 'Autorizado verbalmente por el médico de guardia.');
+
+        // 2. Forma 2: Patient exits an internal appointment and hands handwritten leave to reception.
+        $appointment = Appointment::factory()->create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'location_id' => $sede->id,
+            'status' => AppointmentStatus::InProgress,
+        ]);
+
+        // Cannot upload a leave linked to an appointment that is not completed yet.
+        $this->post('/api/v1/medical-leaves', [
+            'patient_id' => $patient->id,
+            'appointment_id' => $appointment->id,
+            'type' => 'occupational',
+            'start_date' => '2026-12-15',
+            'end_date' => '2026-12-17',
+            'diagnosis' => 'Intento antes de completar consulta.',
+            'attachment' => UploadedFile::fake()->create('reposo_manuscrito.jpg', 180, 'image/jpeg'),
+        ], ['Accept' => 'application/json'])
+            ->assertJsonValidationErrors('appointment_id');
+
+        $appointment->update(['status' => AppointmentStatus::Completed, 'completed_at' => now()]);
+
+        // Receptionist cannot upload a leave for a patient outside their territorial scope.
+        $this->post('/api/v1/medical-leaves', [
+            'patient_id' => $otherPatient->id,
+            'type' => 'illness',
+            'start_date' => '2026-12-15',
+            'end_date' => '2026-12-16',
+            'diagnosis' => 'Fuera de sede',
+            'attachment' => UploadedFile::fake()->create('fuera.pdf', 80, 'application/pdf'),
+        ], ['Accept' => 'application/json'])
+            ->assertJsonValidationErrors('patient_id');
+
+        // Upload linked to the completed consultation.
+        $this->post('/api/v1/medical-leaves', [
+            'patient_id' => $patient->id,
+            'appointment_id' => $appointment->id,
+            'type' => 'occupational',
+            'start_date' => '2026-12-15',
+            'end_date' => '2026-12-17',
+            'diagnosis' => 'Lumbalgia aguda post-consulta.',
+            'attachment' => UploadedFile::fake()->create('reposo_manuscrito.jpg', 180, 'image/jpeg'),
+        ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'approved')
+            ->assertJsonPath('data.appointment_id', $appointment->id)
+            ->assertJsonPath('data.doctor_id', $doctor->id)
+            ->assertJsonPath('data.reviewed_by', $receptionist->id);
     }
 }

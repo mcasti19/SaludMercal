@@ -256,6 +256,8 @@ export interface ApiMedicalLeave {
   id: number;
   patient_id: number;
   doctor_id?: number | null;
+  appointment_id?: number | null;
+  external_doctor_name?: string | null;
   patient?: ApiPatient;
   doctor?: ApiDoctor;
   type: string;
@@ -743,6 +745,8 @@ export async function apiCreateMedicalLeave(
     | {
         patient_id?: number;
         doctor_id?: number;
+        appointment_id?: number;
+        external_doctor_name?: string;
         type: string;
         start_date: string;
         end_date: string;

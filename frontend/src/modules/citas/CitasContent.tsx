@@ -12,6 +12,7 @@ import {
   Loader2,
   ArrowRightLeft,
   CalendarPlus,
+  FilePlus2,
 } from "lucide-react";
 import { useCitasStore } from "@/modules/citas/citas.store";
 import { usePacientesStore } from "@/modules/pacientes/pacientes.store";
@@ -25,6 +26,7 @@ import { CITA_ESTADO_CONFIG } from "@/lib/constants";
 import { NuevaCitaModal } from "./NuevaCitaModal";
 import { EditarCitaModal } from "./EditarCitaModal";
 import { NuevaReferenciaModal } from "./referencias/NuevaReferenciaModal";
+import { CargarReposoModal } from "@/modules/reposos/CargarReposoModal";
 import { apiDownloadAppointmentPrescription, downloadBlobAsFile } from "@/lib/api";
 
 const ESTADOS: Array<CitaEstado | "TODAS"> = [
@@ -55,6 +57,7 @@ export function CitasContent() {
   const [showNuevaModal, setShowNuevaModal] = useState(false);
   const [citaToEdit, setCitaToEdit] = useState<Cita | null>(null);
   const [citaToRefer, setCitaToRefer] = useState<Cita | null>(null);
+  const [citaForLeave, setCitaForLeave] = useState<Cita | null>(null);
   const [referenciaToSchedule, setReferenciaToSchedule] = useState<ReferenciaMedica | null>(null);
   const [downloadingPrescriptionId, setDownloadingPrescriptionId] = useState<string | null>(null);
 
@@ -62,6 +65,8 @@ export function CitasContent() {
     role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
   const canEmitReferral = role === "MEDICO" || role === "ADMIN" || role === "SUPERADMIN";
   const canScheduleReferral = role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
+  const canUploadLeave =
+    role === "RECEPCION" || role === "ENFERMERIA" || role === "ADMIN" || role === "SUPERADMIN";
   const pendingReferencias = useMemo(
     () => referencias.filter((r) => r.estado === "PENDIENTE"),
     [referencias],
@@ -403,6 +408,17 @@ export function CitasContent() {
                             Récipe
                           </button>
                         )}
+                        {canUploadLeave && cita.estado === "COMPLETADA" && (
+                          <button
+                            type="button"
+                            onClick={() => setCitaForLeave(cita)}
+                            title="Cargar reposo médico escaneado o foto"
+                            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-medium transition-colors border border-amber-200 dark:border-amber-500/20 cursor-pointer"
+                          >
+                            <FilePlus2 className="w-3.5 h-3.5" />
+                            Reposo
+                          </button>
+                        )}
                         {canEmitReferral &&
                           cita.especialidad.trim().toLowerCase() === "medicina general" &&
                           (cita.estado === "EN_ATENCION" || cita.estado === "COMPLETADA") && (
@@ -415,12 +431,14 @@ export function CitasContent() {
                               Referir
                             </button>
                           )}
-                        <button
-                          onClick={() => setCitaToEdit(cita)}
-                          className="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 text-xs font-medium transition-colors"
-                        >
-                          Editar
-                        </button>
+                        {(cita.estado === "PENDIENTE" || cita.estado === "CONFIRMADA") && (
+                          <button
+                            onClick={() => setCitaToEdit(cita)}
+                            className="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 text-xs font-medium transition-colors"
+                          >
+                            Editar
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -484,6 +502,13 @@ export function CitasContent() {
           onSuccess={() => void fetchReferencias({ status: "pending" })}
         />
       )}
+      <CargarReposoModal
+        open={Boolean(citaForLeave)}
+        onClose={() => setCitaForLeave(null)}
+        defaultPatientId={citaForLeave?.pacienteId}
+        defaultDoctorId={citaForLeave?.medicoId}
+        defaultAppointmentId={citaForLeave?.id}
+      />
     </div>
   );
 }

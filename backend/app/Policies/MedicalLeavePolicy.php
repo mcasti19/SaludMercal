@@ -39,7 +39,7 @@ class MedicalLeavePolicy
             return false;
         }
 
-        if ($user->hasRole(UserRole::Admin)) {
+        if ($user->hasRole(UserRole::Admin, UserRole::Receptionist)) {
             return true;
         }
 

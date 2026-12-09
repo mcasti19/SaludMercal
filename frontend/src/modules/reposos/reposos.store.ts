@@ -37,7 +37,7 @@ export function mapApiMedicalLeave(m: ApiMedicalLeave): Reposo {
     : "Empleado";
   const doctorName = m.doctor
     ? `Dr. ${m.doctor.first_name} ${m.doctor.last_name}`
-    : "Médico Tratante";
+    : m.external_doctor_name?.trim() || "Médico Tratante";
 
   return {
     id: String(m.id),
@@ -62,7 +62,10 @@ interface RepososState {
   error: string | null;
   fetchReposos: () => Promise<void>;
   addReposo: (
-    reposo: Omit<Reposo, "id" | "creadoEn" | "estado" | "dias"> & { doctorId?: string },
+    reposo: Omit<Reposo, "id" | "creadoEn" | "estado" | "dias"> & {
+      doctorId?: string;
+      appointmentId?: string;
+    },
     file?: File | null
   ) => Promise<boolean>;
   updateEstado: (id: string, estado: ReposoEstado, notasAdmin?: string) => Promise<boolean>;
@@ -113,16 +116,30 @@ export const useRepososStore = create<RepososState>()((set, get) => ({
           if (!isNaN(doctorId)) {
             formData.append("doctor_id", String(doctorId));
           }
+        } else if (data.medicoTratante?.trim() && data.medicoTratante.trim() !== "Médico Tratante") {
+          formData.append("external_doctor_name", data.medicoTratante.trim());
+        }
+        if (data.appointmentId) {
+          const appointmentId = parseInt(data.appointmentId, 10);
+          if (!isNaN(appointmentId)) {
+            formData.append("appointment_id", String(appointmentId));
+          }
         }
         created = await apiCreateMedicalLeave(formData);
       } else {
         const patientId = data.empleadoId ? parseInt(data.empleadoId, 10) : undefined;
+        const appointmentId = data.appointmentId ? parseInt(data.appointmentId, 10) : undefined;
         created = await apiCreateMedicalLeave({
           type: typeApi,
           start_date: data.fechaInicio,
           end_date: data.fechaFin,
           diagnosis: data.diagnostico,
           patient_id: isNaN(patientId as number) ? undefined : patientId,
+          appointment_id: isNaN(appointmentId as number) ? undefined : appointmentId,
+          external_doctor_name:
+            !data.doctorId && data.medicoTratante?.trim() && data.medicoTratante.trim() !== "Médico Tratante"
+              ? data.medicoTratante.trim()
+              : undefined,
         });
       }
 

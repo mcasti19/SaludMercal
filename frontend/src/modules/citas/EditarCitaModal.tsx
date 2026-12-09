@@ -20,6 +20,7 @@ export function EditarCitaModal({ cita, onClose, onRefer }: EditarCitaModalProps
   const { updateCita } = useCitasStore();
   const role = useAuthStore((s) => s.user?.role);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const isEditable = cita.estado === "PENDIENTE" || cita.estado === "CONFIRMADA";
   const canRefer =
     Boolean(onRefer) &&
     cita.especialidad.trim().toLowerCase() === "medicina general" &&
@@ -44,12 +45,23 @@ export function EditarCitaModal({ cita, onClose, onRefer }: EditarCitaModalProps
   });
 
   const onSubmit = async (data: CitaFormValues) => {
+    if (!isEditable) {
+      setSubmitError("Las citas en atención, completadas o canceladas no pueden modificarse.");
+      return;
+    }
+
     setSubmitError(null);
+    const scheduleChanged = data.fecha !== cita.fecha || data.hora !== cita.hora;
+    const statusChanged = data.estado !== cita.estado;
+
+    if (!scheduleChanged && !statusChanged) {
+      onClose();
+      return;
+    }
+
     const ok = await updateCita(cita.id, {
-      fecha: data.fecha,
-      hora: data.hora,
-      estado: data.estado as CitaEstado,
-      motivo: data.motivo,
+      ...(scheduleChanged ? { fecha: data.fecha, hora: data.hora } : {}),
+      ...(statusChanged ? { estado: data.estado as CitaEstado } : {}),
       notas: data.notas,
     });
 
@@ -62,13 +74,12 @@ export function EditarCitaModal({ cita, onClose, onRefer }: EditarCitaModalProps
     }
   };
 
-  const ESTADOS_CITA: CitaEstado[] = [
-    "PENDIENTE",
-    "CONFIRMADA",
-    "EN_ATENCION",
-    "COMPLETADA",
-    "CANCELADA",
-  ];
+  const ESTADOS_CITA: CitaEstado[] =
+    cita.estado === "PENDIENTE"
+      ? ["PENDIENTE", "CONFIRMADA", "CANCELADA"]
+      : cita.estado === "CONFIRMADA"
+        ? ["CONFIRMADA", "EN_ATENCION", "CANCELADA"]
+        : [cita.estado];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -77,7 +88,9 @@ export function EditarCitaModal({ cita, onClose, onRefer }: EditarCitaModalProps
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700/50">
           <div>
-            <h2 className="text-slate-900 dark:text-white font-semibold">Editar Cita</h2>
+            <h2 className="text-slate-900 dark:text-white font-semibold">
+              {isEditable ? "Editar Cita" : "Detalle de Cita"}
+            </h2>
             <p className="text-slate-500 text-xs mt-0.5">{cita.id}</p>
           </div>
           <button
@@ -91,6 +104,15 @@ export function EditarCitaModal({ cita, onClose, onRefer }: EditarCitaModalProps
 
         {/* Form */}
         <form onSubmit={handleSubmit(onSubmit)} id="editar-cita-form" className="p-6 space-y-4">
+          {!isEditable && (
+            <div className="flex items-center gap-2 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>
+                Esta cita está en estado {CITA_ESTADO_CONFIG[cita.estado].label.toLowerCase()} y no puede editarse (solo se permiten cambios hasta el estado Confirmada).
+              </span>
+            </div>
+          )}
+
           {submitError && (
             <div className="flex items-center gap-2 p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-sm">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -120,7 +142,8 @@ export function EditarCitaModal({ cita, onClose, onRefer }: EditarCitaModalProps
                 id="editar-cita-fecha-input"
                 type="date"
                 {...register("fecha")}
-                className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all"
+                disabled={!isEditable || isSubmitting}
+                className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all disabled:opacity-60"
               />
               {errors.fecha && <p className="text-red-400 text-xs">{errors.fecha.message}</p>}
             </div>
@@ -129,7 +152,8 @@ export function EditarCitaModal({ cita, onClose, onRefer }: EditarCitaModalProps
               <select
                 id="editar-cita-hora-select"
                 {...register("hora")}
-                className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all"
+                disabled={!isEditable || isSubmitting}
+                className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all disabled:opacity-60"
               >
                 {HORAS_DISPONIBLES.map((h) => (
                   <option key={h} value={h}>{h}</option>
@@ -144,7 +168,8 @@ export function EditarCitaModal({ cita, onClose, onRefer }: EditarCitaModalProps
             <select
               id="editar-cita-estado-select"
               {...register("estado")}
-              className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all"
+              disabled={!isEditable || isSubmitting}
+              className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all disabled:opacity-60"
             >
               {ESTADOS_CITA.map((e) => (
                 <option key={e} value={e}>{CITA_ESTADO_CONFIG[e].label}</option>
@@ -158,8 +183,9 @@ export function EditarCitaModal({ cita, onClose, onRefer }: EditarCitaModalProps
             <textarea
               id="editar-cita-motivo-textarea"
               {...register("motivo")}
+              disabled={!isEditable || isSubmitting}
               rows={3}
-              className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all resize-none"
+              className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all resize-none disabled:opacity-60"
             />
             {errors.motivo && <p className="text-red-400 text-xs">{errors.motivo.message}</p>}
           </div>
@@ -172,8 +198,9 @@ export function EditarCitaModal({ cita, onClose, onRefer }: EditarCitaModalProps
             <textarea
               id="editar-cita-notas-textarea"
               {...register("notas")}
+              disabled={!isEditable || isSubmitting}
               rows={2}
-              className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all resize-none"
+              className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all resize-none disabled:opacity-60"
             />
           </div>
 
@@ -198,23 +225,25 @@ export function EditarCitaModal({ cita, onClose, onRefer }: EditarCitaModalProps
                 onClick={onClose}
                 className="flex-1 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:text-white text-sm font-medium transition-colors"
               >
-                Cancelar
+                {isEditable ? "Cancelar" : "Cerrar"}
               </button>
-              <button
-                type="submit"
-                id="editar-cita-submit-btn"
-                disabled={isSubmitting}
-                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold hover:from-blue-400 hover:to-cyan-400 transition-all disabled:opacity-60 flex items-center justify-center gap-2"
-              >
-                {isSubmitting ? (
-                  <>
-                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    Guardando...
-                  </>
-                ) : (
-                  "Guardar Cambios"
-                )}
-              </button>
+              {isEditable && (
+                <button
+                  type="submit"
+                  id="editar-cita-submit-btn"
+                  disabled={isSubmitting}
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold hover:from-blue-400 hover:to-cyan-400 transition-all disabled:opacity-60 flex items-center justify-center gap-2"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      Guardando...
+                    </>
+                  ) : (
+                    "Guardar Cambios"
+                  )}
+                </button>
+              )}
             </div>
           </div>
         </form>

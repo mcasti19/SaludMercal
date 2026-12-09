@@ -147,6 +147,36 @@ class AppointmentTest extends TestCase
             'scheduled_date' => $this->nextMonday()->toDateString(),
             'start_time' => '10:30',
         ])->assertOk()->assertJsonPath('data.start_time', '10:30');
+
+        // Confirmed appointments can still reschedule.
+        $this->postJson("/api/v1/appointments/{$id}/status", ['status' => 'confirmed'])->assertOk();
+        $this->patchJson("/api/v1/appointments/{$id}/reschedule", [
+            'scheduled_date' => $this->nextMonday()->toDateString(),
+            'start_time' => '11:00',
+        ])->assertOk()->assertJsonPath('data.start_time', '11:00');
+
+        // In-progress, completed and cancelled appointments cannot be edited/rescheduled.
+        $this->postJson("/api/v1/appointments/{$id}/status", ['status' => 'in_progress'])->assertOk();
+        $this->patchJson("/api/v1/appointments/{$id}/reschedule", [
+            'scheduled_date' => $this->nextMonday()->toDateString(),
+            'start_time' => '11:30',
+        ])->assertUnprocessable();
+
+        $this->postJson("/api/v1/appointments/{$id}/status", ['status' => 'completed'])->assertOk();
+        $this->patchJson("/api/v1/appointments/{$id}/reschedule", [
+            'scheduled_date' => $this->nextMonday()->toDateString(),
+            'start_time' => '11:30',
+        ])->assertUnprocessable();
+
+        $cancelled = Appointment::factory()->create([
+            'doctor_id' => $doctor->id,
+            'patient_id' => $patient->id,
+            'status' => AppointmentStatus::Cancelled,
+        ]);
+        $this->patchJson("/api/v1/appointments/{$cancelled->id}/reschedule", [
+            'scheduled_date' => $this->nextMonday()->toDateString(),
+            'start_time' => '09:00',
+        ])->assertUnprocessable();
     }
 
     public function test_employee_books_only_for_self_and_sees_only_own(): void

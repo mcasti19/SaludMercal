@@ -18,7 +18,8 @@ class MedicalLeave extends Model
     use Auditable, BelongsToLocation, HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'patient_id', 'doctor_id', 'location_id', 'type', 'start_date', 'end_date', 'days', 'diagnosis',
+        'patient_id', 'doctor_id', 'appointment_id', 'location_id', 'external_doctor_name',
+        'type', 'start_date', 'end_date', 'days', 'diagnosis',
         'status', 'attachment_path', 'reviewed_by', 'reviewed_at', 'review_notes',
     ];
 
@@ -42,6 +43,11 @@ class MedicalLeave extends Model
     public function doctor(): BelongsTo
     {
         return $this->belongsTo(Doctor::class);
+    }
+
+    public function appointment(): BelongsTo
+    {
+        return $this->belongsTo(Appointment::class);
     }
 
     public function reviewer(): BelongsTo

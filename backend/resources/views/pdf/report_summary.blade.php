@@ -123,7 +123,8 @@
             </td>
             <td style="width: 58%; vertical-align: middle;">
                 <div class="institution-title">MERCADOS DE ALIMENTOS, C.A. (MERCAL)</div>
-                <div class="department-subtitle">SERVICIO MEDICO MERCAL C.A. · GESTIÓN DE SALUD LABORAL</div>
+                <div class="department-subtitle">SERVICIO MEDICO MERCAL C.A.</div>
+                <div class="department-subtitle">COORDINACIÓN DE SALUD LABORAL</div>
             </td>
             <td style="width: 30%; vertical-align: middle;">
                 <div class="doc-meta">

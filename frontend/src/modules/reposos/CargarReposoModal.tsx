@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, FileImage, Image as ImageIcon, Loader2, X } from "lucide-react";
+import { AlertCircle, Camera, FileImage, Image as ImageIcon, Loader2, Search, Upload, X } from "lucide-react";
 import { reposoSchema, ReposoFormValues } from "@/lib/schemas";
 import { useRepososStore } from "./reposos.store";
 import { usePacientesStore } from "@/modules/pacientes/pacientes.store";
@@ -13,26 +13,38 @@ interface CargarReposoModalProps {
   open: boolean;
   onClose: () => void;
   defaultPatientId?: string;
+  defaultDoctorId?: string;
+  defaultAppointmentId?: string;
+  onSuccess?: () => void;
 }
 
 const ALLOWED_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"]);
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 /**
- * Modal used by analysts/supervisors to upload manually scanned handwritten medical leaves.
+ * Modal used by reception/analysts/supervisors to upload scanned or photographed medical leaves.
  */
-export function CargarReposoModal({ open, onClose, defaultPatientId }: CargarReposoModalProps) {
+export function CargarReposoModal({
+  open,
+  onClose,
+  defaultPatientId,
+  defaultDoctorId,
+  defaultAppointmentId,
+  onSuccess,
+}: CargarReposoModalProps) {
   const { addReposo } = useRepososStore();
   const { pacientes, fetchPacientes } = usePacientesStore();
   const { medicos, fetchMedicos } = useMedicosStore();
 
   const [patientId, setPatientId] = useState(defaultPatientId ?? "");
-  const [doctorId, setDoctorId] = useState("");
+  const [patientQuery, setPatientQuery] = useState("");
+  const [doctorId, setDoctorId] = useState(defaultDoctorId ?? "");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmittingForm, setIsSubmittingForm] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const {
     register,
@@ -48,14 +60,36 @@ export function CargarReposoModal({ open, onClose, defaultPatientId }: CargarRep
   useEffect(() => {
     if (!open) return;
     setPatientId(defaultPatientId ?? "");
+    setPatientQuery("");
+    setDoctorId(defaultDoctorId ?? "");
     if (pacientes.length === 0) fetchPacientes();
     if (medicos.length === 0) fetchMedicos();
-  }, [open, defaultPatientId, pacientes.length, medicos.length, fetchPacientes, fetchMedicos]);
+  }, [open, defaultPatientId, defaultDoctorId, pacientes.length, medicos.length, fetchPacientes, fetchMedicos]);
+
+  useEffect(() => {
+    if (!open || !doctorId) return;
+    const doc = medicos.find((m) => m.id === doctorId);
+    if (doc) {
+      setValue("medicoTratante", `Dr. ${doc.nombre} ${doc.apellido}`);
+    }
+  }, [open, doctorId, medicos, setValue]);
+
+  const filteredPacientes = useMemo(() => {
+    const q = patientQuery.trim().toLowerCase();
+    if (!q) return pacientes;
+    return pacientes.filter(
+      (p) =>
+        p.id === patientId ||
+        p.cedula.toLowerCase().includes(q) ||
+        `${p.nombre} ${p.apellido}`.toLowerCase().includes(q),
+    );
+  }, [pacientes, patientQuery, patientId]);
 
   const handleClose = () => {
     reset({ medicoTratante: "Médico Tratante" });
     setPatientId(defaultPatientId ?? "");
-    setDoctorId("");
+    setPatientQuery("");
+    setDoctorId(defaultDoctorId ?? "");
     setSelectedFile(null);
     setPreviewUrl(null);
     setSubmitError(null);
@@ -117,12 +151,14 @@ export function CargarReposoModal({ open, onClose, defaultPatientId }: CargarRep
           empleadoNombre: selectedPatient ? `${selectedPatient.nombre} ${selectedPatient.apellido}` : "Paciente",
           medicoTratante: selectedDoctor ? `Dr. ${selectedDoctor.nombre} ${selectedDoctor.apellido}` : data.medicoTratante,
           doctorId: doctorId || undefined,
+          appointmentId: defaultAppointmentId,
           adjuntoBase64: previewUrl || undefined,
         },
         selectedFile
       );
 
       if (ok) {
+        onSuccess?.();
         handleClose();
       } else {
         setSubmitError(useRepososStore.getState().error ?? "No se pudo registrar el reposo escaneado.");
@@ -175,6 +211,19 @@ export function CargarReposoModal({ open, onClose, defaultPatientId }: CargarRep
           <form id="cargar-reposo-manual-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div>
               <label className={labelCls}>Paciente / Empleado *</label>
+              {!defaultPatientId && (
+                <div className="relative mb-2">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={patientQuery}
+                    onChange={(e) => setPatientQuery(e.target.value)}
+                    placeholder="Filtrar paciente por cédula o nombre..."
+                    disabled={isSubmittingForm}
+                    className={`${inputCls} pl-8 py-2 text-xs`}
+                  />
+                </div>
+              )}
               <select
                 value={patientId}
                 onChange={(e) => setPatientId(e.target.value)}
@@ -182,7 +231,7 @@ export function CargarReposoModal({ open, onClose, defaultPatientId }: CargarRep
                 className={inputCls}
               >
                 <option value="">Seleccione un paciente...</option>
-                {pacientes.map((p) => (
+                {filteredPacientes.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.cedula} · {p.nombre} {p.apellido}
                   </option>
@@ -259,7 +308,27 @@ export function CargarReposoModal({ open, onClose, defaultPatientId }: CargarRep
             </div>
 
             <div>
-              <label className={labelCls}>Reposo Escaneado * (PDF, JPG o PNG · máx. 10 MB)</label>
+              <label className={labelCls}>Reposo Digitalizado (Foto o Escaneo) * · máx. 10 MB</label>
+              <div className="grid grid-cols-2 gap-2 mb-2.5">
+                <button
+                  type="button"
+                  onClick={() => !isSubmittingForm && fileInputRef.current?.click()}
+                  disabled={isSubmittingForm}
+                  className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Upload className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  Subir Escaneo / Archivo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => !isSubmittingForm && cameraInputRef.current?.click()}
+                  disabled={isSubmittingForm}
+                  className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-semibold border border-sky-200 dark:border-sky-500/30 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  Tomar Foto
+                </button>
+              </div>
               <div
                 onClick={() => !isSubmittingForm && fileInputRef.current?.click()}
                 className="w-full h-32 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-2 border-dashed border-slate-300 dark:border-slate-700 flex flex-col items-center justify-center cursor-pointer hover:border-blue-400 transition-colors overflow-hidden"
@@ -279,7 +348,7 @@ export function CargarReposoModal({ open, onClose, defaultPatientId }: CargarRep
                   <div className="flex flex-col items-center text-slate-400">
                     <ImageIcon className="w-8 h-8 mb-1.5" />
                     <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
-                      Adjuntar reposo escaneado
+                      Arrastre o seleccione la imagen/PDF del reposo
                     </span>
                     <span className="text-xs opacity-75 mt-0.5">PDF, JPG o PNG</span>
                   </div>
@@ -289,6 +358,15 @@ export function CargarReposoModal({ open, onClose, defaultPatientId }: CargarRep
                 ref={fileInputRef}
                 type="file"
                 accept="image/jpeg,image/png,application/pdf"
+                className="hidden"
+                onChange={handleFileChange}
+                disabled={isSubmittingForm}
+              />
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/jpeg,image/png"
+                capture="environment"
                 className="hidden"
                 onChange={handleFileChange}
                 disabled={isSubmittingForm}

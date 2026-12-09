@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\AppointmentStatus;
 use App\Enums\MedicalLeaveStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Concerns\ResolvesPatientId;
@@ -9,13 +10,17 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ReviewMedicalLeaveRequest;
 use App\Http\Requests\StoreMedicalLeaveRequest;
 use App\Http\Resources\MedicalLeaveResource;
+use App\Models\Appointment;
+use App\Models\Doctor;
 use App\Models\MedicalLeave;
+use App\Models\Patient;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MedicalLeaveController extends Controller
@@ -61,13 +66,36 @@ class MedicalLeaveController extends Controller
             $data['attachment_path'] = $request->file('attachment')->store('medical-leaves', self::DISK);
         }
 
-        $patient = \App\Models\Patient::withoutGlobalScopes()->find($data['patient_id']);
-        if ($patient && empty($data['location_id'])) {
-            $data['location_id'] = $patient->location_id ?? $request->user()->location_id;
+        $patient = Patient::withoutGlobalScopes()->find($data['patient_id']);
+        $doctor = ! empty($data['doctor_id']) ? Doctor::withoutGlobalScopes()->find($data['doctor_id']) : null;
+        $appointment = ! empty($data['appointment_id']) ? Appointment::withoutGlobalScopes()->find($data['appointment_id']) : null;
+
+        if ($appointment && (int) $appointment->patient_id !== (int) $data['patient_id']) {
+            throw ValidationException::withMessages([
+                'appointment_id' => ['La cita seleccionada no corresponde al paciente del reposo.'],
+            ]);
         }
 
-        // Manually scanned leaves uploaded by staff (analyst/supervisor) are recorded as validated.
-        if (! $request->user()->hasRole(UserRole::Employee)) {
+        if ($appointment && $appointment->status !== AppointmentStatus::Completed) {
+            throw ValidationException::withMessages([
+                'appointment_id' => ['Solo se puede cargar un reposo médico cuando la cita ha sido completada.'],
+            ]);
+        }
+
+        if ($appointment && empty($data['doctor_id'])) {
+            $data['doctor_id'] = $appointment->doctor_id;
+            $doctor = Doctor::withoutGlobalScopes()->find($appointment->doctor_id);
+        }
+
+        $isStaffUploader = ! $request->user()->hasRole(UserRole::Employee);
+        if (empty($data['location_id'])) {
+            $data['location_id'] = $isStaffUploader
+                ? ($appointment?->location_id ?? $doctor?->location_id ?? $request->user()->location_id ?? $patient?->location_id)
+                : ($patient?->location_id ?? $request->user()->location_id);
+        }
+
+        // Manually scanned leaves uploaded by staff (reception/analyst/supervisor) are recorded as validated.
+        if ($isStaffUploader) {
             $data['status'] = MedicalLeaveStatus::Approved;
             $data['reviewed_by'] = $request->user()->id;
             $data['reviewed_at'] = now();

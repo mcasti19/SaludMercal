@@ -98,7 +98,7 @@ class UserSeeder extends Seeder
         User::updateOrCreate(
             ['username' => 'recepcion'],
             [
-                'name' => 'Recepción y Triage Central',
+                'name' => 'Recepción',
                 'email' => 'recepcion@mercal.gob.ve',
                 'role' => UserRole::Receptionist,
                 'location_id' => $centralLocationId,
