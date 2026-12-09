@@ -143,7 +143,7 @@ export function CargarReposoModal({ open, onClose, defaultPatientId }: CargarRep
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => !isSubmittingForm && handleClose()} />
+      <div className="absolute inset-0 bg-slate-900/30 backdrop-blur-sm" onClick={() => !isSubmittingForm && handleClose()} />
 
       <div className="relative w-full max-w-lg bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-700 shrink-0">

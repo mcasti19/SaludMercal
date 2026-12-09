@@ -202,7 +202,7 @@ export function PacienteDetalleContent({
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-sm font-semibold hover:from-blue-400 hover:to-cyan-400 transition-all shadow-lg shadow-blue-500/20"
             >
               <Plus className="w-4 h-4" />
-              Nueva Cita
+              Cita de Cortesía
             </button>
           )}
         </div>

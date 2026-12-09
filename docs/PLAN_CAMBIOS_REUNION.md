@@ -1,7 +1,7 @@
 # Plan de Implementación — Cambios Acordados en Reunión
 
 **Fecha de evaluación inicial:** 2026-12-04  
-**Última actualización:** 2026-12-04 (regla de primera vez por especialidad / referencia de Medicina General implementada en backend y portal)  
+**Última actualización:** 2026-12-09 (citas de cortesía, restricción de citas regulares al empleado, suavizado de modales; hallazgos añadidos al final)  
 **Rama evaluada:** `developer`
 
 ---
@@ -10,9 +10,8 @@
 
 Estado actual de los **16 requerimientos** del documento de reunión frente al código del repositorio:
 
-- ✅ **Listos:** 11 puntos (`1`, `2`, `3`, `4`, `5`, `7`, `11`, `12`, `14`, `15`, `16`)
-- 🟡 **Parcialmente listos (requieren ajustes / definiciones):** 2 puntos (`8`, `13`)
-- ❌ **Faltantes:** 3 puntos (`6`, `9`, `10`)
+- ✅ **Listos:** 14 puntos (`1`, `2`, `3`, `4`, `5`, `7`, `8`, `9`, `11`, `12`, `13`, `14`, `15`, `16`)
+- ❌ **Faltantes:** 2 puntos (`6` — diferido por solicitud del cliente; `10` — bloqueado a la espera del nombre oficial)
 
 ---
 
@@ -27,12 +26,12 @@ Estado actual de los **16 requerimientos** del documento de reunión frente al c
 | 5 | Restringir citas por especialidad (referencia o no ser 1era evaluación) | ✅ Listo | Validación por `requires_referral`, referencia de Medicina General o cita completada previa (incl. beneficiarios) |
 | 6 | Evaluación de viabilidad técnica para notificaciones | ❌ Falta | Definir canal (in-app / SMTP / otro) e implementar |
 | 7 | Sede Central compartida con Capital, Miranda y Vargas | ✅ Listo | Miranda agregada a `location_group = 'caracas'` y verificada en pruebas |
-| 8 | El empleado siempre solicita la cita (para sí mismo o beneficiario precargado) | 🟡 Parcial | Filtro multi-especialidad corregido en portal; falta restringir creación directa por staff (coordinar con punto 9) |
-| 9 | Permitir citas y atenciones de cortesía (familiares no directos) | ❌ Falta | Flujo y campos de cortesía en citas |
-| 10 | Modificar nombres de "Coordinación de Salud Laboral" | ❌ Falta | Confirmar nombre oficial nuevo y actualizar plantillas PDF |
+| 8 | El empleado siempre solicita la cita (para sí mismo o beneficiario precargado) | ✅ Listo | `StoreAppointmentRequest` exige `referral_id` al staff salvo cortesía; UI de staff solo ofrece cortesía o agendar referencia |
+| 9 | Permitir citas y atenciones de cortesía (familiares no directos) | ✅ Listo | Campos `is_courtesy` + datos del invitado, validación solo staff y modal de cortesía |
+| 10 | Modificar nombres de "Coordinación de Salud Laboral" | ❌ Bloqueado | Falta nombre oficial del cliente (ver ubicaciones exactas abajo) |
 | 11 | Logo de Mercal actualizado en toda la página y reposos | ✅ Listo | Integrado `LogoOficial.png` vía `<MercalLogo />` en web y partial `_logo.blade.php` en PDFs |
 | 12 | Nombre de la página: `"SERVICIO MEDICO MERCAL C.A."` | ✅ Listo | Actualizado en títulos, layouts, sidebars, headers, login y pie de reporte |
-| 13 | Color de la página más pastel o blanco | 🟡 Parcial | Sidebar, `globals.css`, login y `NuevoPacienteModal` pasados a blanco/pastel claro; revisar otros modales si hiciera falta |
+| 13 | Color de la página más pastel o blanco | ✅ Listo | Sidebar, login, modales (contenedores blancos y backdrops suaves `slate-900/30`) |
 | 14 | Reposos no descargables; carga manual del escaneo por analista/supervisor | ✅ Listo | Constancia PDF retirada; adjunto obligatorio y modal `CargarReposoModal` en panel admin |
 | 15 | Estadísticas descargables en documento Excel (`.xlsx`) | ✅ Listo | Exportación nativa `.xlsx` multi-hoja implementada con `XlsxReportWriter` |
 | 16 | Usar el logo original sin modificar + nombre del punto 12 | ✅ Listo | Aplicado `LogoOficial.png` original + `"SERVICIO MEDICO MERCAL C.A."` |
@@ -90,22 +89,29 @@ Estado actual de los **16 requerimientos** del documento de reunión frente al c
   - Base de datos re-sembrada con `migrate:fresh --seed` y validado en `backend/tests/Feature/Api/LocationGroupTest.php`.
 
 ### 8. El empleado siempre debe solicitar la cita (para sí mismo o familiar precargado)
-- **Estado:** 🟡 **Parcial**.
+- **Estado:** ✅ **Listo**.
 - **Implementado:**
-  - `SolicitarCitaModal.tsx` permite solicitar para titular o beneficiario precargado y ahora filtra médicos considerando todas sus especialidades (`especialidadIds`, no solo la principal).
-- **Por hacer:**
-  - [ ] Definir excepción para citas de cortesía (punto 9) y restringir `AppointmentPolicy::create` (`backend/app/Policies/AppointmentPolicy.php`) + ocultar creación directa en staff (`CitasContent.tsx`, `PacienteDetalleContent.tsx`).
+  - `SolicitarCitaModal.tsx` permite solicitar para titular o beneficiario precargado (filtra por todas las especialidades del médico).
+  - `StoreAppointmentRequest.php`: el personal (no empleado) solo puede crear citas con `referral_id` (agendar una referencia de Medicina General) o como cortesía (`is_courtesy`); el resto devuelve 422 con mensaje explicativo. Un empleado no puede marcar `is_courtesy`.
+  - `NuevaCitaModal.tsx` (staff) ahora es "Agendar Referencia Médica" cuando hay `referralId` o "Nueva Cita de Cortesía" en otro caso; botones renombrados en `CitasContent.tsx` y `PacienteDetalleContent.tsx`.
+  - Pruebas: `AppointmentTest` (`test_courtesy_requires_guest_data_and_staff_cannot_book_regular_without_referral`).
 
 ### 9. Permitir citas y atenciones de cortesía (familiares no directos)
-- **Estado:** ❌ **Falta**.
-- **Por hacer:**
-  - [ ] Agregar campos de cortesía en `appointments` (`is_courtesy`, `courtesy_guest_name`, `courtesy_guest_national_id`, `courtesy_relationship`, `courtesy_notes`).
-  - [ ] Actualizar `StoreAppointmentRequest.php`, `AppointmentService.php`, `AppointmentResource.php` y el flujo frontend de creación de citas.
+- **Estado:** ✅ **Listo**.
+- **Implementado:**
+  - Columnas `is_courtesy`, `courtesy_guest_name`, `courtesy_guest_national_id`, `courtesy_relationship`, `courtesy_notes` añadidas directamente en la migración original `create_appointments_tables` (sin migración incremental; requiere `migrate:fresh --seed`, ya ejecutado).
+  - `Appointment`, `AppointmentResource`, `AppointmentService::book` (la cortesía omite la regla de referencia/primera vez y no admite beneficiario), `StoreAppointmentRequest`.
+  - Frontend: tipo `CitaCortesia`, `citas.store.ts`, `api.ts` y formulario de invitado en `NuevaCitaModal.tsx`.
+  - Pruebas: `test_staff_registers_courtesy_appointment_for_non_direct_relative`.
+- **Supuesto a confirmar:** el `patient_id` de la cita es el empleado que autoriza la cortesía; el invitado no se crea como paciente.
 
 ### 10. Modificar nombres de "Coordinación de Salud Laboral"
 - **Estado:** ❌ **Falta**.
-- **Por hacer:**
-  - [ ] Confirmar denominación oficial nueva y actualizar `backend/resources/views/pdf/appointment_prescription.blade.php` (`COORDINACIÓN DE SALUD LABORAL Y MEDICINA PREVENTIVA`) y cualquier texto institucional relacionado.
+- **Por hacer (bloqueado: falta nombre oficial):**
+  - [ ] `pdf/appointment_prescription.blade.php:144` (`COORDINACIÓN DE SALUD LABORAL Y MEDICINA PREVENTIVA`) y `:201`.
+  - [ ] `pdf/medical_leave_certificate.blade.php:145`, `:161`, `:226` (`COORDINACIÓN DE SALUD LABORAL`, `Servicio Médico y de Salud Laboral`, `AUDITOR(A) DE SALUD LABORAL`).
+  - [ ] `pdf/report_summary.blade.php:126` (`GESTIÓN DE SALUD LABORAL`).
+  - Sugerencia: centralizar el nombre en `config/mercal.php` para que el cambio sea de una sola línea.
 
 ### 11 y 16. Logo oficial de Mercal sin modificar en toda la página y comprobantes
 - **Estado:** ✅ **Listo**.
@@ -120,14 +126,13 @@ Estado actual de los **16 requerimientos** del documento de reunión frente al c
   - Actualizado en `frontend/src/app/layout.tsx`, `(auth)/layout.tsx`, `(dashboard)/layout.tsx`, `portal/layout.tsx`, `portal/page.tsx`, todas las páginas en `app/(dashboard)/*/page.tsx`, `login/page.tsx`, `AppSidebar.tsx`, `PortalSidebar.tsx`, `Header.tsx`, `PortalHeader.tsx` y el pie del reporte PDF (`report_summary.blade.php`).
 
 ### 13. Cambiar el color de la página a tonos más pastel o blanco
-- **Estado:** 🟡 **Parcial**.
+- **Estado:** ✅ **Listo**.
 - **Implementado:**
   - `frontend/src/app/globals.css`: `--sidebar` en `:root` cambiado a blanco (`#ffffff`) con acento azul pastel (`#f0f9ff`).
   - `frontend/src/components/layout/AppSidebar.tsx`: diseño claro/pastel en modo `light` (`bg-white`, texto `slate-600`, pills activos `bg-sky-50`).
   - `frontend/src/app/(auth)/login/page.tsx`: panel izquierdo degradado azul/celeste pastel suave y panel derecho blanco.
   - `frontend/src/modules/pacientes/NuevoPacienteModal.tsx`: adaptado a modo claro blanco/pastel con soporte `dark:`.
-- **Por hacer:**
-  - [ ] Revisar visualmente otros modales del sistema (`NuevaCitaModal`, `NuevoMedicoModal`, etc.) por si queda algún estilo oscuro que deba suavizarse.
+  - Revisión de modales: todos tenían variantes claras; se unificaron los backdrops (`bg-slate-900/30`) y los contenedores de `NuevaCitaModal`/`EditarCitaModal` pasaron a `bg-white`. *Pendiente solo una verificación visual con el cliente.*
 
 ### 14. Reposos no descargables; carga manual de escaneo por analista o supervisor
 - **Estado:** ✅ **Listo**.
@@ -148,21 +153,47 @@ Estado actual de los **16 requerimientos** del documento de reunión frente al c
 
 ## Plan de Trabajo Pendiente
 
-### Fase A — Definiciones y activos del cliente
-- [x] Recibir archivo del logo oficial original de Mercal (11, 16).
-- [ ] Confirmar nombre oficial exacto que reemplaza a `"Coordinación de Salud Laboral"` (10).
-- [ ] Confirmar quién registra las citas de cortesía (8, 9).
+### Fase A — Definiciones del cliente
+- [x] Logo oficial (11, 16).
+- [ ] Nombre oficial que reemplaza a `"Coordinación de Salud Laboral"` (10).
+- [x] Citas de cortesía: registra el personal (recepción/admin) a nombre del empleado que autoriza (8, 9). *Confirmar con el cliente.*
 
-### Fase B — Cierre de identidad visual y ajustes menores
-- [x] Aplicar el logo original oficial en login, sidebars y PDFs (11, 16).
-- [ ] Actualizar nombre de Coordinación en comprobantes PDF (10).
-- [ ] Revisar visualmente los modales restantes para confirmar estética pastel/blanca uniforme (13).
+### Fase B — Identidad visual
+- [x] Logo en login, sidebars y PDFs (11, 16).
+- [ ] Actualizar nombre de Coordinación en PDFs (10).
+- [x] Modales blancos/pastel (13).
 
-### Fase C — Nuevos flujos clínicos (referencias, restricción y cortesía)
-- [x] Implementar módulo de referencias desde Medicina General (4).
-- [x] Aplicar restricción de citas por especialidad sin referencia ni evaluación previa (5).
-- [ ] Restringir creación de citas regulares exclusivamente al empleado (8).
-- [ ] Implementar citas y atenciones de cortesía para familiares no directos (9).
+### Fase C — Flujos clínicos
+- [x] Referencias (4), restricción por especialidad (5), citas solo por empleado (8), cortesía (9).
 
-### Fase D — Notificaciones
-- [ ] Implementar alertas internas en la campana del sistema y/o correo SMTP institucional (6).
+### Fase D — Notificaciones (diferido)
+- [ ] Alertas internas en la campana y/o correo SMTP institucional (6).
+
+---
+
+## Hallazgos, bugs y mejoras pendientes (revisión 2026-12-09)
+
+### Bugs / riesgos
+- [ ] `NuevaCitaModal.tsx`: si el médico no tiene turnos disponibles (o la API falla) se cae a `HORAS_DISPONIBLES` fijas, mostrando horas que el backend rechazará (409). Debería mostrar "Sin turnos disponibles".
+- [ ] `citas.store.ts::addCita`: `doctor_id` usa `isNaN(doctorId) ? 1 : doctorId`; enviaría la cita al médico 1 en vez de fallar.
+- [ ] `AppointmentService::reschedule` no revalida la elegibilidad de especialidad ni el horario del médico (solo disponibilidad del slot).
+- [ ] Las citas de cortesía no se distinguen en listados (`CitasContent`), `EditarCitaModal`, reportes ni en el Excel; falta badge "Cortesía" y columna/estadística.
+- [ ] Cédula del invitado de cortesía sin formato/validación (V-/E-); no hay control de abuso (límite de cortesías por empleado).
+- [ ] `composer.lock` aparece modificado sin relación con estos cambios; revisar antes de commitear.
+- [ ] Entorno: `pnpm` por corepack falla con `ERR_PNPM_BAD_PM_VERSION` (12.3.4 vs 12.23.0); alinear `packageManager` / `devEngines`.
+- [ ] `pnpm run build` requiere red (Google Fonts `Inter`); usar `next/font/local` para builds offline/CI.
+
+### Refactorizaciones
+- [ ] `NuevaCitaModal.tsx` (~300 líneas) mezcla formulario, disponibilidad y cortesía: extraer `CortesiaFields` y hook `useDoctorSlots`; usar el esquema zod en vez de estado local para el invitado.
+- [ ] `StoreAppointmentRequest` y `AppointmentService::book` concentran muchas reglas (referencia, cortesía, elegibilidad): extraer `CourtesyBookingPolicy`/value object de reserva.
+- [ ] Textos institucionales duplicados en PDFs y frontend: centralizar en configuración (también ayuda al punto 10).
+- [ ] Clases repetidas de inputs/selects en modales: extraer componentes `Input`/`Select` compartidos.
+
+### Mejoras de diseño
+- [ ] Verificar visualmente en modo claro/oscuro todos los modales tras el cambio de backdrop.
+- [ ] Mostrar en el detalle de cita los datos del invitado de cortesía y la referencia vinculada.
+- [ ] Estados vacíos y mensajes de error con iconografía consistente en bandeja de referencias.
+
+### Pruebas pendientes
+- [ ] Test frontend para `NuevaCitaModal` en modo cortesía/referencia.
+- [ ] Test de que el empleado recibe 422 al enviar `is_courtesy`.

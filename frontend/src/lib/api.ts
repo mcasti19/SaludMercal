@@ -233,6 +233,11 @@ export interface ApiAppointment {
   status: string;
   reason: string;
   notes?: string | null;
+  is_courtesy?: boolean;
+  courtesy_guest_name?: string | null;
+  courtesy_guest_national_id?: string | null;
+  courtesy_relationship?: string | null;
+  courtesy_notes?: string | null;
   cancellation_reason?: string | null;
   confirmed_at?: string | null;
   started_at?: string | null;
@@ -605,6 +610,11 @@ export async function apiCreateAppointment(payload: {
   reason: string;
   notes?: string | null;
   referral_id?: number | null;
+  is_courtesy?: boolean;
+  courtesy_guest_name?: string | null;
+  courtesy_guest_national_id?: string | null;
+  courtesy_relationship?: string | null;
+  courtesy_notes?: string | null;
 }): Promise<ApiAppointment> {
   const res = await apiFetch<{ data: ApiAppointment }>("/v1/appointments", {
     method: "POST",

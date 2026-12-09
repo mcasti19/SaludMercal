@@ -137,6 +137,7 @@ class LocationGroupTest extends TestCase
         $this->postJson('/api/v1/appointments', [
             'patient_id' => $patient->id, 'doctor_id' => $doctor->id,
             'scheduled_date' => $this->nextMonday()->toDateString(), 'start_time' => '09:00', 'reason' => 'Consulta en comisión',
+            'is_courtesy' => true, 'courtesy_guest_name' => 'Invitado', 'courtesy_guest_national_id' => 'V-1', 'courtesy_relationship' => 'amigo',
         ])->assertCreated();
     }
 

@@ -23,6 +23,12 @@ return new class extends Migration
             $table->string('status', 20)->default('pending');
             $table->string('reason', 500);
             $table->text('notes')->nullable();
+            // Atención de cortesía: persona no beneficiaria directa del empleado titular.
+            $table->boolean('is_courtesy')->default(false);
+            $table->string('courtesy_guest_name', 150)->nullable();
+            $table->string('courtesy_guest_national_id', 30)->nullable();
+            $table->string('courtesy_relationship', 80)->nullable();
+            $table->text('courtesy_notes')->nullable();
             $table->string('cancellation_reason', 500)->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('cancelled_by')->nullable()->constrained('users')->nullOnDelete();

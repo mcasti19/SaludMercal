@@ -199,6 +199,14 @@ export type CitaEstado =
   | "COMPLETADA"
   | "CANCELADA";
 
+// Datos del invitado en una cita de cortesía (familiar no directo)
+export interface CitaCortesia {
+  nombre: string;
+  cedula: string;
+  parentesco: string;
+  notas?: string;
+}
+
 // Cita
 export interface Cita {
   id: string;
@@ -217,6 +225,8 @@ export interface Cita {
   motivo: string;
   notas?: string;
   referralId?: string;
+  esCortesia?: boolean;
+  cortesia?: CitaCortesia;
   creadoEn: string; // ISO datetime
 }
 

@@ -65,7 +65,7 @@ class AppointmentService
     }
 
     /**
-     * @param  array{patient_id:int, beneficiary_id?:?int, doctor_id:int, specialty_id?:?int, scheduled_date:string, start_time:string, reason:string, notes?:?string, referral_id?:?int}  $data
+     * @param  array{patient_id:int, beneficiary_id?:?int, doctor_id:int, specialty_id?:?int, scheduled_date:string, start_time:string, reason:string, notes?:?string, referral_id?:?int, is_courtesy?:bool, courtesy_guest_name?:?string, courtesy_guest_national_id?:?string, courtesy_relationship?:?string, courtesy_notes?:?string}  $data
      */
     public function book(array $data, User $actor): Appointment
     {
@@ -113,7 +113,11 @@ class AppointmentService
                 ? (int) $data['beneficiary_id']
                 : ($referral?->beneficiary_id !== null ? (int) $referral->beneficiary_id : null);
 
-            if (! $referral) {
+            $isCourtesy = ! empty($data['is_courtesy']);
+
+            if ($isCourtesy) {
+                $beneficiaryId = null;
+            } elseif (! $referral) {
                 $referral = $this->resolveSpecialtyEligibility(
                     (int) $data['patient_id'],
                     $beneficiaryId,
@@ -137,6 +141,11 @@ class AppointmentService
                     'status' => AppointmentStatus::Pending,
                     'reason' => $data['reason'],
                     'notes' => $data['notes'] ?? null,
+                    'is_courtesy' => $isCourtesy,
+                    'courtesy_guest_name' => $isCourtesy ? $data['courtesy_guest_name'] : null,
+                    'courtesy_guest_national_id' => $isCourtesy ? $data['courtesy_guest_national_id'] : null,
+                    'courtesy_relationship' => $isCourtesy ? $data['courtesy_relationship'] : null,
+                    'courtesy_notes' => $isCourtesy ? ($data['courtesy_notes'] ?? null) : null,
                     'created_by' => $actor->id,
                 ]);
             } catch (UniqueConstraintViolationException) {

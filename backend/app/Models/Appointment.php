@@ -22,6 +22,7 @@ class Appointment extends Model
     protected $fillable = [
         'code', 'patient_id', 'beneficiary_id', 'doctor_id', 'specialty_id', 'location_id', 'scheduled_date',
         'start_time', 'end_time', 'status', 'reason', 'notes', 'cancellation_reason',
+        'is_courtesy', 'courtesy_guest_name', 'courtesy_guest_national_id', 'courtesy_relationship', 'courtesy_notes',
         'created_by', 'cancelled_by', 'confirmed_at', 'started_at', 'completed_at', 'cancelled_at',
     ];
 
@@ -30,6 +31,7 @@ class Appointment extends Model
         return [
             'scheduled_date' => 'date:Y-m-d',
             'status' => AppointmentStatus::class,
+            'is_courtesy' => 'boolean',
             'confirmed_at' => 'datetime',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',

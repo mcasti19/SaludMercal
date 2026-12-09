@@ -17,7 +17,16 @@ class AppointmentTest extends TestCase
 
     private function payload(Doctor $doctor, ?Patient $patient = null, string $time = '09:00'): array
     {
+        // Staff can only book regular slots as courtesy; employees request them for themselves.
+        $courtesy = auth()->user()?->role === UserRole::Employee ? [] : [
+            'is_courtesy' => true,
+            'courtesy_guest_name' => 'Invitado Prueba',
+            'courtesy_guest_national_id' => 'V-12345678',
+            'courtesy_relationship' => 'amigo',
+        ];
+
         return array_filter([
+            ...$courtesy,
             'patient_id' => $patient?->id,
             'doctor_id' => $doctor->id,
             'scheduled_date' => $this->nextMonday()->toDateString(),
@@ -197,5 +206,38 @@ class AppointmentTest extends TestCase
             ...$this->payload($doctor, $patient),
             'scheduled_date' => now()->subDay()->toDateString(),
         ])->assertUnprocessable()->assertJsonValidationErrors('scheduled_date');
+    }
+
+    public function test_staff_registers_courtesy_appointment_for_non_direct_relative(): void
+    {
+        $this->actingAsRole(UserRole::Receptionist);
+        $doctor = Doctor::factory()->withWeekdaySchedule()->create();
+        $patient = Patient::factory()->create();
+
+        $this->postJson('/api/v1/appointments', $this->payload($doctor, $patient))
+            ->assertCreated()
+            ->assertJsonPath('data.is_courtesy', true)
+            ->assertJsonPath('data.courtesy_guest_name', 'Invitado Prueba')
+            ->assertJsonPath('data.courtesy_relationship', 'amigo');
+    }
+
+    public function test_courtesy_requires_guest_data_and_staff_cannot_book_regular_without_referral(): void
+    {
+        $this->actingAsRole(UserRole::Receptionist);
+        $doctor = Doctor::factory()->withWeekdaySchedule()->create();
+        $patient = Patient::factory()->create();
+
+        $this->postJson('/api/v1/appointments', [
+            ...$this->payload($doctor, $patient),
+            'courtesy_guest_name' => '',
+        ])->assertUnprocessable()->assertJsonValidationErrors('courtesy_guest_name');
+
+        $this->postJson('/api/v1/appointments', [
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'scheduled_date' => $this->nextMonday()->toDateString(),
+            'start_time' => '09:00',
+            'reason' => 'Regular',
+        ])->assertUnprocessable()->assertJsonValidationErrors('referral_id');
     }
 }

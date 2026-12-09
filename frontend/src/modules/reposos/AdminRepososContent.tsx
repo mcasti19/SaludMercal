@@ -275,7 +275,7 @@ export function AdminRepososContent() {
       {reposoToReview && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-slate-900/30 dark:bg-black/60 backdrop-blur-sm"
             onClick={() => !isSubmitting && setReposoToReview(null)}
           />
           <div className="relative w-full max-w-2xl bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col max-h-[90vh]">

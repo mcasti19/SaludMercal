@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, AlertCircle, ArrowRightLeft } from "lucide-react";
+import { X, AlertCircle, ArrowRightLeft, HeartHandshake } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { citaSchema, CitaFormValues } from "@/lib/schemas";
@@ -41,6 +41,9 @@ export function NuevaCitaModal({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [availableSlots, setAvailableSlots] = useState<string[]>(HORAS_DISPONIBLES);
   const [loadingSlots, setLoadingSlots] = useState(false);
+  // Staff only book regular appointments to fulfil a referral; otherwise it is a courtesy attendance.
+  const esCortesia = !referralId;
+  const [cortesia, setCortesia] = useState({ nombre: "", cedula: "", parentesco: "", notas: "" });
 
   const {
     register,
@@ -106,6 +109,14 @@ export function NuevaCitaModal({
 
     if (!paciente || !medico) return;
 
+    if (
+      esCortesia &&
+      (!cortesia.nombre.trim() || !cortesia.cedula.trim() || !cortesia.parentesco.trim())
+    ) {
+      setSubmitError("Indique nombre, cédula y parentesco del invitado de cortesía.");
+      return;
+    }
+
     const ok = await addCita({
       pacienteId: paciente.id,
       pacienteNombre: `${paciente.nombre} ${paciente.apellido}`,
@@ -121,6 +132,15 @@ export function NuevaCitaModal({
       motivo: data.motivo,
       notas: data.notas,
       referralId,
+      esCortesia,
+      cortesia: esCortesia
+        ? {
+            nombre: cortesia.nombre.trim(),
+            cedula: cortesia.cedula.trim(),
+            parentesco: cortesia.parentesco.trim(),
+            notas: cortesia.notas.trim() || undefined,
+          }
+        : undefined,
     });
 
     if (ok) {
@@ -135,11 +155,11 @@ export function NuevaCitaModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-lg shadow-2xl shadow-black/40 max-h-[90vh] overflow-y-auto">
+      <div className="absolute inset-0 bg-slate-900/30 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-lg shadow-2xl shadow-black/40 max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700/50">
-          <h2 className="text-slate-900 dark:text-white font-semibold">Nueva Cita Médica</h2>
+          <h2 className="text-slate-900 dark:text-white font-semibold">{esCortesia ? "Nueva Cita de Cortesía" : "Agendar Referencia Médica"}</h2>
           <button
             id="nueva-cita-close-btn"
             onClick={onClose}
@@ -160,6 +180,50 @@ export function NuevaCitaModal({
               <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
                 {referralNote}
               </p>
+            </div>
+          )}
+
+          {esCortesia && (
+            <div className="space-y-3 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
+                <HeartHandshake className="w-3.5 h-3.5" />
+                Atención de cortesía
+              </p>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Las citas regulares las solicita el empleado. Aquí solo se registran atenciones de
+                cortesía para familiares no directos; el paciente seleccionado es el empleado que la
+                autoriza.
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  id="nueva-cita-cortesia-nombre"
+                  value={cortesia.nombre}
+                  onChange={(e) => setCortesia({ ...cortesia, nombre: e.target.value })}
+                  placeholder="Nombre del invitado"
+                  className="col-span-2 w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
+                />
+                <input
+                  id="nueva-cita-cortesia-cedula"
+                  value={cortesia.cedula}
+                  onChange={(e) => setCortesia({ ...cortesia, cedula: e.target.value })}
+                  placeholder="Cédula"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
+                />
+                <input
+                  id="nueva-cita-cortesia-parentesco"
+                  value={cortesia.parentesco}
+                  onChange={(e) => setCortesia({ ...cortesia, parentesco: e.target.value })}
+                  placeholder="Parentesco (ej. tío)"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
+                />
+                <input
+                  id="nueva-cita-cortesia-notas"
+                  value={cortesia.notas}
+                  onChange={(e) => setCortesia({ ...cortesia, notas: e.target.value })}
+                  placeholder="Observaciones (opcional)"
+                  className="col-span-2 w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
+                />
+              </div>
             </div>
           )}
 

@@ -77,6 +77,15 @@ export function mapApiAppointment(a: ApiAppointment): Cita {
     estado: STATUS_API_TO_UI[a.status] ?? "PENDIENTE",
     motivo: a.reason,
     notas: a.notes ?? undefined,
+    esCortesia: a.is_courtesy ?? false,
+    cortesia: a.is_courtesy
+      ? {
+          nombre: a.courtesy_guest_name ?? "",
+          cedula: a.courtesy_guest_national_id ?? "",
+          parentesco: a.courtesy_relationship ?? "",
+          notas: a.courtesy_notes ?? undefined,
+        }
+      : undefined,
     creadoEn: a.created_at,
   };
 }
@@ -184,6 +193,15 @@ export const useCitasStore = create<CitasState>()((set, get) => ({
         start_time: data.hora,
         reason: data.motivo,
         notes: data.notas ?? null,
+        ...(data.esCortesia && data.cortesia
+          ? {
+              is_courtesy: true,
+              courtesy_guest_name: data.cortesia.nombre,
+              courtesy_guest_national_id: data.cortesia.cedula,
+              courtesy_relationship: data.cortesia.parentesco,
+              courtesy_notes: data.cortesia.notas ?? null,
+            }
+          : {}),
       });
 
       const mapped = mapApiAppointment(created);

@@ -311,7 +311,7 @@ export function SolicitarCitaModal({ open, onClose }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-slate-900/30 dark:bg-black/60 backdrop-blur-sm"
         onClick={() => !isSubmittingForm && handleClose()}
       />
 
