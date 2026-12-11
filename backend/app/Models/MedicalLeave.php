@@ -62,6 +62,10 @@ class MedicalLeave extends Model
             return $query->whereRaw('1 = 0');
         }
 
+        if ($user->hasRole(UserRole::Analyst, UserRole::Receptionist)) {
+            return $query->whereRaw('1 = 0');
+        }
+
         if ($user->hasRole(UserRole::Employee)) {
             return $query->whereHas('patient', fn (Builder $q) => $q->where('user_id', $user->id));
         }

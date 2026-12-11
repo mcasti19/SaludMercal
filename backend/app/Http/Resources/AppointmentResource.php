@@ -28,6 +28,7 @@ class AppointmentResource extends JsonResource
             'start_time' => substr($this->start_time, 0, 5),
             'end_time' => substr($this->end_time, 0, 5),
             'status' => $this->status->value,
+            'visit_mode' => $this->visit_mode ?? 'scheduled',
             'reason' => $this->reason,
             'notes' => $this->notes,
             'is_courtesy' => (bool) $this->is_courtesy,

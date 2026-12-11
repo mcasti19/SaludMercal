@@ -1,17 +1,18 @@
 "use client";
 
 import {
-  apiDownloadAppointmentPrescription,
+  apiDownloadAppointmentMedicalReport,
   apiDownloadMedicalLeaveAttachment,
+  apiRecordWalkInAttendance,
   downloadBlobAsFile,
 } from "@/lib/api";
 import { calcularEdad } from "@/lib/utils";
+import { useAuthStore } from "@/modules/auth/auth.store";
 import { NuevaCitaModal } from "@/modules/citas/NuevaCitaModal";
 import { NuevaReferenciaModal } from "@/modules/citas/referencias/NuevaReferenciaModal";
 import { useReferenciasStore } from "@/modules/citas/referencias/referencias.store";
-import { CargarReposoModal } from "@/modules/reposos/CargarReposoModal";
 import { useMedicosStore } from "@/modules/medicos/medicos.store";
-import { useAuthStore } from "@/modules/auth/auth.store";
+import { CargarReposoModal } from "@/modules/reposos/CargarReposoModal";
 import { Cita, ReferenciaMedica, Reposo } from "@/types";
 import {
   AlertCircle,
@@ -20,12 +21,14 @@ import {
   Building2,
   Calendar,
   CalendarPlus,
+  CheckCircle2,
   Clock,
   Download,
   Droplet,
   FileCheck2,
   FileText,
   FlaskConical,
+  Loader2,
   MapPin,
   Pencil,
   Phone,
@@ -34,6 +37,7 @@ import {
   ShieldAlert,
   Stethoscope,
   Users,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -55,53 +59,126 @@ export function PacienteDetalleContent({
   const router = useRouter();
   const { currentPaciente, fetchPacienteById, isLoading, error } =
     usePacientesStore();
-  const { medicos, fetchMedicos } = useMedicosStore();
+  const { medicos, especialidades, fetchMedicos, fetchEspecialidades } = useMedicosStore();
   const { examenes, fetchExamenes } = useExamenesStore();
   const { referencias, fetchReferencias } = useReferenciasStore();
-  const role = useAuthStore((s) => s.user?.role);
+  const currentUser = useAuthStore((s) => s.user);
+  const role = currentUser?.role;
+  const isAnalyst = role === "ANALISTA";
+  const isDoctor = role === "MEDICO";
 
-  const [activeTab, setActiveTab] = useState<TabType>("citas");
+  const [activeTab, setActiveTab] = useState<TabType>(() =>
+    role === "ANALISTA" ? "ficha" : "citas",
+  );
   const [showEditModal, setShowEditModal] = useState(false);
   const [showNewCitaModal, setShowNewCitaModal] = useState(false);
   const [showUploadLeaveModal, setShowUploadLeaveModal] = useState(false);
-  const [referenciaToSchedule, setReferenciaToSchedule] = useState<ReferenciaMedica | null>(null);
+  const [walkInTarget, setWalkInTarget] = useState<{ id: string; nombre: string } | null>(null);
+  const [walkInBeneficiaryId, setWalkInBeneficiaryId] = useState<string>("");
+  const [walkInNotes, setWalkInNotes] = useState<string>("");
+  const [recordingWalkIn, setRecordingWalkIn] = useState(false);
+  const [walkInMessage, setWalkInMessage] = useState<string | null>(null);
+  const [referenciaToSchedule, setReferenciaToSchedule] =
+    useState<ReferenciaMedica | null>(null);
   const [citaToRefer, setCitaToRefer] = useState<Cita | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
-  const canEmitReferral = role === "MEDICO" || role === "ADMIN" || role === "SUPERADMIN";
-  const canManagePatient = role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
-  const canScheduleAppointment = role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
-  const canUploadLeave =
-    role === "RECEPCION" || role === "ENFERMERIA" || role === "ADMIN" || role === "SUPERADMIN";
+  const canEmitReferral =
+    role === "MEDICO" ||
+    role === "ADMIN" ||
+    role === "SUPERVISOR_AREA" ||
+    role === "SUPERADMIN";
+  const canManagePatient =
+    role === "ADMIN" ||
+    role === "SUPERVISOR_AREA" ||
+    role === "SUPERADMIN" ||
+    isAnalyst ||
+    isDoctor;
+  const canScheduleAppointment =
+    role === "ADMIN" || role === "SUPERVISOR_AREA" || role === "SUPERADMIN";
+  const canUploadLeave = role === "SUPERVISOR_AREA";
+
+  const myDoctor =
+    isDoctor && currentUser?.email
+      ? medicos.find((m) => m.email?.toLowerCase() === currentUser.email.toLowerCase())
+      : undefined;
+  const walkInSpecialties = myDoctor
+    ? especialidades.filter(
+        (e) =>
+          e.requiereCita === false &&
+          (myDoctor.especialidadIds ?? [myDoctor.especialidadId]).includes(e.id),
+      )
+    : [];
+
   const pendingReferencias = referencias.filter(
     (r) => r.pacienteId === patientId && r.estado === "PENDIENTE",
   );
 
   const loadData = useCallback(() => {
     fetchPacienteById(patientId);
-    fetchMedicos();
-    fetchExamenes(patientId);
-    fetchReferencias({ patient_id: patientId });
-  }, [fetchPacienteById, fetchMedicos, fetchExamenes, fetchReferencias, patientId]);
+    if (!isAnalyst) {
+      fetchMedicos();
+      fetchEspecialidades();
+      fetchExamenes(patientId);
+      fetchReferencias({ patient_id: patientId });
+    }
+  }, [
+    isAnalyst,
+    fetchPacienteById,
+    fetchMedicos,
+    fetchEspecialidades,
+    fetchExamenes,
+    fetchReferencias,
+    patientId,
+  ]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  // Handle Prescription PDF Download
+  const handleConfirmWalkIn = async () => {
+    if (!walkInTarget || !currentPaciente) return;
+    setRecordingWalkIn(true);
+    setDownloadError(null);
+    setWalkInMessage(null);
+    try {
+      await apiRecordWalkInAttendance(currentPaciente.id, {
+        specialty_id: Number(walkInTarget.id),
+        beneficiary_id: walkInBeneficiaryId ? Number(walkInBeneficiaryId) : null,
+        notes: walkInNotes.trim() || null,
+      });
+      setWalkInMessage(
+        `Asistencia registrada en ${walkInTarget.nombre}. Puedes emitir una referencia médica o descargar el informe si lo requieres.`,
+      );
+      setWalkInTarget(null);
+      setWalkInBeneficiaryId("");
+      setWalkInNotes("");
+      loadData();
+    } catch (err) {
+      setDownloadError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo registrar la asistencia presencial.",
+      );
+    } finally {
+      setRecordingWalkIn(false);
+    }
+  };
+
+  // Handle Medical Report PDF Download
   const handleDownloadPrescription = async (citaId: string) => {
     try {
       setDownloadingId(`prescription-${citaId}`);
       setDownloadError(null);
-      const blob = await apiDownloadAppointmentPrescription(citaId);
-      const filename = `recipe-medico-${currentPaciente?.cedula ?? "cita"}-${citaId}.pdf`;
+      const blob = await apiDownloadAppointmentMedicalReport(citaId);
+      const filename = `informe-medico-${currentPaciente?.cedula ?? "consulta"}-${citaId}.pdf`;
       downloadBlobAsFile(blob, filename);
     } catch (err) {
       setDownloadError(
         err instanceof Error
           ? err.message
-          : "Error al descargar el récipe médico",
+          : "Error al descargar el informe médico",
       );
     } finally {
       setDownloadingId(null);
@@ -197,9 +274,28 @@ export function PacienteDetalleContent({
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-750 transition-colors shadow-sm"
             >
               <Pencil className="w-3.5 h-3.5" />
-              Editar Datos
+              {isAnalyst
+                ? "Editar Grupo Familiar"
+                : isDoctor
+                  ? "Editar Ficha Médica"
+                  : "Editar Datos"}
             </button>
           )}
+          {walkInSpecialties.map((spec) => (
+            <button
+              key={spec.id}
+              type="button"
+              onClick={() => {
+                setWalkInTarget({ id: spec.id, nombre: spec.nombre });
+                setWalkInBeneficiaryId("");
+                setWalkInNotes("");
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-all shadow-md shadow-emerald-600/20 cursor-pointer"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              Asistió a {spec.nombre}
+            </button>
+          ))}
           {canScheduleAppointment && (
             <button
               onClick={() => setShowNewCitaModal(true)}
@@ -211,6 +307,22 @@ export function PacienteDetalleContent({
           )}
         </div>
       </div>
+
+      {walkInMessage && (
+        <div className="flex items-center justify-between p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-sm">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{walkInMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setWalkInMessage(null)}
+            className="text-xs font-semibold underline"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
 
       {/* Global Alerts if any */}
       {downloadError && (
@@ -233,7 +345,7 @@ export function PacienteDetalleContent({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-slate-100 dark:border-slate-700/40">
           <div className="flex items-start md:items-center gap-4">
             <div className="relative">
-              <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-gradient-to-br from-blue-500/20 via-cyan-500/20 to-blue-600/30 text-blue-600 dark:text-cyan-400 flex items-center justify-center text-xl md:text-2xl font-bold shadow-inner border border-blue-500/20">
+              <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-linear-to-br from-blue-500/20 via-cyan-500/20 to-blue-600/30 text-blue-600 dark:text-cyan-400 flex items-center justify-center text-xl md:text-2xl font-bold shadow-inner border border-blue-500/20">
                 {p.nombre[0]}
                 {p.apellido[0]}
               </div>
@@ -371,59 +483,63 @@ export function PacienteDetalleContent({
 
       {/* Navigation Tabs */}
       <div className="border-b border-slate-200 dark:border-slate-700/60 flex items-center gap-4">
-        <button
-          onClick={() => setActiveTab("citas")}
-          className={`pb-3.5 text-sm font-semibold transition-all relative flex items-center gap-2 ${
-            activeTab === "citas"
-              ? "text-blue-600 dark:text-cyan-400"
-              : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-          }`}
-        >
-          <Calendar className="w-4 h-4" />
-          <span>Consultas y Citas Médicas</span>
-          <span className="px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-            {appointments.length}
-          </span>
-          {activeTab === "citas" && (
-            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full" />
-          )}
-        </button>
+        {!isAnalyst && (
+          <>
+            <button
+              onClick={() => setActiveTab("citas")}
+              className={`pb-3.5 text-sm font-semibold transition-all relative flex items-center gap-2 ${
+                activeTab === "citas"
+                  ? "text-blue-600 dark:text-cyan-400"
+                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
+            >
+              <Calendar className="w-4 h-4" />
+              <span>Consultas y Citas Médicas</span>
+              <span className="px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                {appointments.length}
+              </span>
+              {activeTab === "citas" && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full" />
+              )}
+            </button>
 
-        <button
-          onClick={() => setActiveTab("reposos")}
-          className={`pb-3.5 text-sm font-semibold transition-all relative flex items-center gap-2 ${
-            activeTab === "reposos"
-              ? "text-blue-600 dark:text-cyan-400"
-              : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-          }`}
-        >
-          <FileText className="w-4 h-4" />
-          <span>Reposos Médicos</span>
-          <span className="px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-            {medicalLeaves.length}
-          </span>
-          {activeTab === "reposos" && (
-            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full" />
-          )}
-        </button>
+            <button
+              onClick={() => setActiveTab("reposos")}
+              className={`pb-3.5 text-sm font-semibold transition-all relative flex items-center gap-2 ${
+                activeTab === "reposos"
+                  ? "text-blue-600 dark:text-cyan-400"
+                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
+            >
+              <FileText className="w-4 h-4" />
+              <span>Reposos Médicos</span>
+              <span className="px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                {medicalLeaves.length}
+              </span>
+              {activeTab === "reposos" && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full" />
+              )}
+            </button>
 
-        <button
-          onClick={() => setActiveTab("examenes")}
-          className={`pb-3.5 text-sm font-semibold transition-all relative flex items-center gap-2 ${
-            activeTab === "examenes"
-              ? "text-blue-600 dark:text-cyan-400"
-              : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-          }`}
-        >
-          <FlaskConical className="w-4 h-4" />
-          <span>Exámenes Médicos</span>
-          <span className="px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-            {examenes.length}
-          </span>
-          {activeTab === "examenes" && (
-            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full" />
-          )}
-        </button>
+            <button
+              onClick={() => setActiveTab("examenes")}
+              className={`pb-3.5 text-sm font-semibold transition-all relative flex items-center gap-2 ${
+                activeTab === "examenes"
+                  ? "text-blue-600 dark:text-cyan-400"
+                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
+            >
+              <FlaskConical className="w-4 h-4" />
+              <span>Exámenes Médicos</span>
+              <span className="px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                {examenes.length}
+              </span>
+              {activeTab === "examenes" && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full" />
+              )}
+            </button>
+          </>
+        )}
 
         <button
           onClick={() => setActiveTab("ficha")}
@@ -434,7 +550,7 @@ export function PacienteDetalleContent({
           }`}
         >
           <Building2 className="w-4 h-4" />
-          <span>Sede y Ficha Laboral</span>
+          <span>{isAnalyst ? "Ficha Laboral y Grupo Familiar" : "Sede y Ficha Laboral"}</span>
           {activeTab === "ficha" && (
             <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full" />
           )}
@@ -449,7 +565,8 @@ export function PacienteDetalleContent({
               <div className="flex items-center gap-2">
                 <ArrowRightLeft className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Referencias Pendientes por Agendar ({pendingReferencias.length})
+                  Referencias Pendientes por Agendar (
+                  {pendingReferencias.length})
                 </h3>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -463,7 +580,8 @@ export function PacienteDetalleContent({
                         {ref.especialidadDestinoNombre}
                       </span>
                       <span className="text-[11px] font-medium text-slate-500">
-                        {ref.prioridad === "urgent" ? "Urgente" : "Normal"} · {ref.medicoEmisorNombre}
+                        {ref.prioridad === "urgent" ? "Urgente" : "Normal"} ·{" "}
+                        {ref.medicoEmisorNombre}
                       </span>
                     </div>
                     <p className="text-xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/70 p-2 rounded-lg">
@@ -560,8 +678,10 @@ export function PacienteDetalleContent({
                       {/* Download Prescription & Refer Actions */}
                       <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
                         {canEmitReferral &&
-                          apt.especialidad.trim().toLowerCase() === "medicina general" &&
-                          (apt.estado === "EN_ATENCION" || apt.estado === "COMPLETADA") && (
+                          apt.especialidad.trim().toLowerCase() ===
+                            "medicina general" &&
+                          (apt.estado === "EN_ATENCION" ||
+                            apt.estado === "COMPLETADA") && (
                             <button
                               onClick={() => setCitaToRefer(apt)}
                               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/80 text-xs font-semibold transition-all cursor-pointer"
@@ -576,14 +696,14 @@ export function PacienteDetalleContent({
                             onClick={() => handleDownloadPrescription(apt.id)}
                             disabled={isDownloading}
                             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/80 text-xs font-semibold transition-all disabled:opacity-50"
-                            title="Descargar récipe y órdenes médicas en formato PDF oficial"
+                            title="Descargar Informe Médico oficial en formato PDF"
                           >
                             <Download
                               className={`w-3.5 h-3.5 ${isDownloading ? "animate-bounce" : ""}`}
                             />
                             {isDownloading
                               ? "Generando PDF..."
-                              : "Descargar Récipe (PDF)"}
+                              : "Descargar Informe Médico (PDF)"}
                           </button>
                         )}
                       </div>
@@ -846,14 +966,16 @@ export function PacienteDetalleContent({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowEditModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-xs font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                Gestionar Beneficiarios
-              </button>
+              {!isDoctor && canManagePatient && (
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-xs font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Gestionar Beneficiarios
+                </button>
+              )}
             </div>
 
             {!p.beneficiaries || p.beneficiaries.length === 0 ? (
@@ -956,6 +1078,91 @@ export function PacienteDetalleContent({
         defaultPatientId={p.id}
         onSuccess={loadData}
       />
+
+      {walkInTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-slate-900/30 backdrop-blur-sm"
+            onClick={() => !recordingWalkIn && setWalkInTarget(null)}
+          />
+          <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h3 className="text-slate-900 dark:text-white font-semibold text-base">
+                  Registrar Asistencia: {walkInTarget.nombre}
+                </h3>
+                <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
+                  Atención presencial por orden de llegada ({p.nombre} {p.apellido})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWalkInTarget(null)}
+                disabled={recordingWalkIn}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              {p.beneficiaries && p.beneficiaries.length > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
+                    Persona atendida
+                  </label>
+                  <select
+                    value={walkInBeneficiaryId}
+                    onChange={(e) => setWalkInBeneficiaryId(e.target.value)}
+                    disabled={recordingWalkIn}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm"
+                  >
+                    <option value="">
+                      Titular: {p.nombre} {p.apellido} ({p.cedula})
+                    </option>
+                    {p.beneficiaries.map((b) => (
+                      <option key={b.id} value={String(b.id)}>
+                        {b.first_name} {b.last_name} ({b.relationship_label ?? b.relationship})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
+                  Observaciones clínicas / Resumen (opcional)
+                </label>
+                <textarea
+                  value={walkInNotes}
+                  onChange={(e) => setWalkInNotes(e.target.value)}
+                  rows={3}
+                  disabled={recordingWalkIn}
+                  placeholder="Hallazgos clínicos, diagnóstico o indicaciones..."
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm resize-none"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+              <button
+                type="button"
+                onClick={() => setWalkInTarget(null)}
+                disabled={recordingWalkIn}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-sm font-medium"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmWalkIn}
+                disabled={recordingWalkIn}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm disabled:opacity-60 cursor-pointer"
+              >
+                {recordingWalkIn && <Loader2 className="w-4 h-4 animate-spin" />}
+                Confirmar Asistencia
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

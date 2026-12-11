@@ -8,7 +8,7 @@ import { useRepososStore } from "@/modules/reposos/reposos.store";
 import { formatDate } from "@/lib/utils";
 import { Activity, CheckCircle2, FileBox, FileText, Pill, Stethoscope, Loader2, Download } from "lucide-react";
 import {
-  apiDownloadAppointmentPrescription,
+  apiDownloadAppointmentMedicalReport,
   apiDownloadMedicalLeaveAttachment,
   downloadBlobAsFile,
 } from "@/lib/api";
@@ -24,10 +24,10 @@ export function PortalExpedienteContent() {
   const handleDownloadPrescription = async (citaId: string) => {
     try {
       setDownloadingCitaId(citaId);
-      const blob = await apiDownloadAppointmentPrescription(citaId);
-      downloadBlobAsFile(blob, `recipe-consulta-${citaId}.pdf`);
+      const blob = await apiDownloadAppointmentMedicalReport(citaId);
+      downloadBlobAsFile(blob, `informe-medico-${citaId}.pdf`);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Error al descargar récipe médico");
+      alert(err instanceof Error ? err.message : "Error al descargar el informe médico");
     } finally {
       setDownloadingCitaId(null);
     }
@@ -200,7 +200,7 @@ export function PortalExpedienteContent() {
                             ) : (
                               <Download className="w-3.5 h-3.5" />
                             )}
-                            Descargar Récipe / Indicaciones (PDF)
+                            Descargar Informe Médico (PDF)
                           </button>
                         </div>
                       </div>

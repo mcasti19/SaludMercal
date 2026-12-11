@@ -46,6 +46,7 @@ class PatientRequest extends FormRequest
             'emergency_contact_name' => ['nullable', 'string', 'max:255'],
             'emergency_contact_phone' => ['nullable', 'string', 'max:30'],
             'is_active' => ['sometimes', 'boolean'],
+            'enforce_child_age_limit' => ['sometimes', 'boolean'],
             'beneficiaries' => ['nullable', 'array'],
             'beneficiaries.*.id' => ['nullable', 'integer'],
             'beneficiaries.*.first_name' => ['required_with:beneficiaries', 'string', 'max:100'],
@@ -68,6 +69,8 @@ class PatientRequest extends FormRequest
                 return;
             }
 
+            $enforceAgeLimit = $this->boolean('enforce_child_age_limit', false);
+
             foreach ($beneficiaries as $index => $item) {
                 if (! is_array($item) || ! empty($item['_delete'])) {
                     continue;
@@ -80,10 +83,12 @@ class PatientRequest extends FormRequest
 
                 $birthDate = $item['birth_date'] ?? null;
                 if (! $birthDate) {
-                    $validator->errors()->add(
-                        "beneficiaries.{$index}.birth_date",
-                        'La fecha de nacimiento es obligatoria para hijos beneficiarios.'
-                    );
+                    if ($enforceAgeLimit) {
+                        $validator->errors()->add(
+                            "beneficiaries.{$index}.birth_date",
+                            'La fecha de nacimiento es obligatoria para hijos beneficiarios.'
+                        );
+                    }
                     continue;
                 }
 
@@ -101,7 +106,7 @@ class PatientRequest extends FormRequest
                     continue;
                 }
 
-                if ($dob->age > 25) {
+                if ($enforceAgeLimit && $dob->age > 25) {
                     $validator->errors()->add(
                         "beneficiaries.{$index}.birth_date",
                         'Los hijos beneficiarios deben tener una edad máxima de 25 años.'

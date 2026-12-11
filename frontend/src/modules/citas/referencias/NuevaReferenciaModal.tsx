@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { ReferenciaFormValues, referenciaSchema } from "@/lib/schemas";
+import { useMedicosStore } from "@/modules/medicos/medicos.store";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, ArrowRightLeft, Loader2, X } from "lucide-react";
-import { referenciaSchema, ReferenciaFormValues } from "@/lib/schemas";
-import { useMedicosStore } from "@/modules/medicos/medicos.store";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
 import { useReferenciasStore } from "./referencias.store";
 
 interface NuevaReferenciaModalProps {
@@ -77,23 +77,30 @@ export function NuevaReferenciaModal({
       onSuccess?.();
       onClose();
     } else {
-      setSubmitError(useReferenciasStore.getState().error ?? "No se pudo emitir la referencia médica.");
+      setSubmitError(
+        useReferenciasStore.getState().error ??
+          "No se pudo emitir la referencia médica.",
+      );
     }
   };
 
   const inputCls =
     "w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-all";
-  const labelCls = "block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1 uppercase tracking-wider";
+  const labelCls =
+    "block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1 uppercase tracking-wider";
   const errorCls = "text-red-500 dark:text-red-400 text-xs mt-1";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
+      <div
+        className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+        onClick={onClose}
+      />
 
       <div className="relative w-full max-w-lg bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 bg-sky-50/70 dark:bg-slate-950/60 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-linear-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shrink-0">
               <ArrowRightLeft className="w-5 h-5" />
             </div>
             <div>
@@ -101,7 +108,8 @@ export function NuevaReferenciaModal({
                 Referir a Otra Especialidad
               </h2>
               <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
-                La nota será visible en Recepción para agendar con el especialista.
+                La nota será visible en Recepción para agendar con el
+                especialista.
               </p>
             </div>
           </div>
@@ -115,9 +123,14 @@ export function NuevaReferenciaModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4 overflow-y-auto">
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className="p-6 space-y-4 overflow-y-auto"
+        >
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
-            <p className="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Paciente</p>
+            <p className="text-[11px] uppercase tracking-wider font-semibold text-slate-500">
+              Paciente
+            </p>
             <p className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
               {pacienteNombre} {pacienteCedula ? `· ${pacienteCedula}` : ""}
             </p>
@@ -141,7 +154,9 @@ export function NuevaReferenciaModal({
                   </option>
                 ))}
               </select>
-              {errors.targetSpecialtyId && <p className={errorCls}>{errors.targetSpecialtyId.message}</p>}
+              {errors.targetSpecialtyId && (
+                <p className={errorCls}>{errors.targetSpecialtyId.message}</p>
+              )}
             </div>
 
             <div>
@@ -154,7 +169,9 @@ export function NuevaReferenciaModal({
           </div>
 
           <div>
-            <label className={labelCls}>Nota Clínica / Motivo para Recepción *</label>
+            <label className={labelCls}>
+              Nota Clínica / Motivo para Recepción *
+            </label>
             <textarea
               {...register("notes")}
               rows={4}

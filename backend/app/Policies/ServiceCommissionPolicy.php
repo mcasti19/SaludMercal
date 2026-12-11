@@ -10,23 +10,23 @@ class ServiceCommissionPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->role->isStaff();
+        return $user->isSupervisoryOrAdmin() || $user->hasRole(UserRole::Doctor, UserRole::Analyst);
     }
 
-    /** Reception (or the sede admin) of the destination sede registers the commission. */
+    /** Area supervisor (or the sede admin) of the destination sede registers the commission. */
     public function create(User $user): bool
     {
-        return $user->hasRole(UserRole::Receptionist, UserRole::Admin) && $user->location_id !== null;
+        return $user->hasRole(UserRole::AreaSupervisor, UserRole::Admin) && $user->location_id !== null;
     }
 
-    /** Closed by the destination's reception/admin or by the admin of the patient's origin sede. */
+    /** Closed by the destination's supervisor/admin or by the origin sede's supervisor/admin. */
     public function end(User $user, ServiceCommission $commission): bool
     {
-        if (! $user->hasRole(UserRole::Receptionist, UserRole::Admin)) {
+        if (! $user->hasRole(UserRole::AreaSupervisor, UserRole::Admin)) {
             return false;
         }
 
         return $user->canAccessLocation($commission->location_id)
-            || ($user->isAdmin() && $user->canAccessLocation($commission->patient->location_id));
+            || ($user->isSupervisoryOrAdmin() && $user->canAccessLocation($commission->patient->location_id));
     }
 }

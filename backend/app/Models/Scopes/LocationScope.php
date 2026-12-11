@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Scope;
 
 /**
  * Ensures strict territorial isolation across Mercal medical sedes.
- * Staff members (Admins, Receptionists, Doctors, Nurses) are restricted to their assigned location,
+ * Staff members (Admins, Area Supervisors, Analysts, Receptionists, Doctors) are restricted to their assigned location,
  * while SuperAdmins retain national visibility across all 24 states and Sede Central.
  */
 class LocationScope implements Scope

@@ -11,12 +11,13 @@ class Specialty extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'description', 'requires_referral', 'is_active'];
+    protected $fillable = ['name', 'description', 'requires_referral', 'requires_appointment', 'is_active'];
 
     protected function casts(): array
     {
         return [
             'requires_referral' => 'boolean',
+            'requires_appointment' => 'boolean',
             'is_active' => 'boolean',
         ];
     }

@@ -258,9 +258,10 @@ export function UsuarioModal({
                   </option>
                 )}
                 <option value="admin">Administrador de Sede</option>
-                <option value="receptionist">Recepción y Admisión</option>
+                <option value="area_supervisor">Supervisor de Área</option>
+                <option value="analyst">Analista (Pacientes / Grupo Familiar)</option>
+                <option value="receptionist">Recepción y Citas</option>
                 <option value="doctor">Médico Especialista</option>
-                <option value="nurse">Enfermería / Triage</option>
                 <option value="employee">
                   Empleado (Acceso Paciente / Portal)
                 </option>

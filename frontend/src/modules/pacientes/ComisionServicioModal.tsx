@@ -1,8 +1,5 @@
 "use client";
 
-import { useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Plane } from "lucide-react";
-import { apiRegisterServiceCommission, type ApiServiceCommission } from "@/lib/api";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +7,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  apiRegisterServiceCommission,
+  type ApiServiceCommission,
+} from "@/lib/api";
+import { AlertCircle, CheckCircle2, Loader2, Plane } from "lucide-react";
+import { useState } from "react";
 
 interface Props {
   onClose: () => void;
@@ -35,7 +38,11 @@ export function ComisionServicioModal({ onClose, onRegistered }: Props) {
       setDone(commission);
       onRegistered();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo registrar la comisión.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo registrar la comisión.",
+      );
     } finally {
       setBusy(false);
     }
@@ -46,7 +53,7 @@ export function ComisionServicioModal({ onClose, onRegistered }: Props) {
       <DialogContent className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-0 overflow-hidden sm:max-w-lg gap-0">
         <DialogHeader className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-sky-50/70 dark:bg-slate-950/60 text-left">
           <div className="flex items-center gap-3 pr-6">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <div className="w-10 h-10 rounded-xl bg-linear-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
               <Plane className="w-5 h-5" />
             </div>
             <div>
@@ -54,7 +61,8 @@ export function ComisionServicioModal({ onClose, onRegistered }: Props) {
                 Comisión de servicio
               </DialogTitle>
               <DialogDescription className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
-                Permite atender en esta sede a un trabajador de otra sede manteniendo su sede de origen.
+                Permite atender en esta sede a un trabajador de otra sede
+                manteniendo su sede de origen.
               </DialogDescription>
             </div>
           </div>
@@ -67,7 +75,8 @@ export function ComisionServicioModal({ onClose, onRegistered }: Props) {
                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold">
-                    {done.patient.first_name} {done.patient.last_name} ({done.patient.national_id}) quedó registrado en comisión.
+                    {done.patient.first_name} {done.patient.last_name} (
+                    {done.patient.national_id}) quedó registrado en comisión.
                   </p>
                   <p className="text-xs mt-1 text-emerald-600 dark:text-emerald-400">
                     Sede de origen: {done.origin_location.name ?? "—"}

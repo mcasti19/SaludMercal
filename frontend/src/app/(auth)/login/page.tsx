@@ -1,5 +1,6 @@
 "use client";
 
+import { MercalLogo } from "@/components/shared/MercalLogo";
 import { LoginFormValues, loginSchema } from "@/lib/schemas";
 import { getRedirectPath, useAuthStore } from "@/modules/auth/auth.store";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -18,9 +19,10 @@ import {
   Stethoscope,
   User,
   UserCheck,
+  UserCog,
+  Users,
   Zap,
 } from "lucide-react";
-import { MercalLogo } from "@/components/shared/MercalLogo";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -86,12 +88,21 @@ const QUICK_ROLES: QuickRoleItem[] = [
     hoverBorder: "hover:border-emerald-500/40 hover:bg-emerald-500/5",
   },
   {
-    role: "nurse",
-    label: "Enfermería",
-    username: "enfermeria",
-    detail: "Lic. Mariana Gómez",
-    icon: HeartPulse,
-    badgeBg: "bg-rose-500/10 border-rose-500/25 text-rose-300",
+    role: "area_supervisor",
+    label: "Sup. de Área",
+    username: "supervisor",
+    detail: "Supervisor (Reposos)",
+    icon: UserCog,
+    badgeBg: "bg-indigo-500/10 border-indigo-500/25 text-indigo-400",
+    hoverBorder: "hover:border-indigo-500/40 hover:bg-indigo-500/5",
+  },
+  {
+    role: "analyst",
+    label: "Analista",
+    username: "analista",
+    detail: "Grupo Familiar",
+    icon: Users,
+    badgeBg: "bg-rose-500/10 border-rose-500/25 text-rose-400",
     hoverBorder: "hover:border-rose-500/40 hover:bg-rose-500/5",
   },
   {

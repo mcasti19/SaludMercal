@@ -23,10 +23,8 @@ import {
 
 export function AdminRepososContent() {
   const role = useAuthStore((s) => s.user?.role);
-  const canUploadManualLeave =
-    role === "RECEPCION" || role === "ENFERMERIA" || role === "ADMIN" || role === "SUPERADMIN";
-  const canReviewLeave =
-    role === "SUPERADMIN" || role === "ADMIN" || role === "MEDICO" || role === "RECEPCION";
+  const canUploadManualLeave = role === "SUPERVISOR_AREA";
+  const canReviewLeave = role === "SUPERVISOR_AREA";
   const { reposos, isLoading, error, fetchReposos, updateEstado } = useRepososStore();
   const [filterEstado, setFilterEstado] = useState<ReposoEstado | "TODOS">("TODOS");
   const [search, setSearch] = useState("");
@@ -365,19 +363,15 @@ export function AdminRepososContent() {
                   <textarea
                     value={notasAdmin}
                     onChange={(e) => setNotasAdmin(e.target.value)}
-                    placeholder={
-                      role === "RECEPCION"
-                        ? "Ej.: Autorizado verbalmente por el médico tratante..."
-                        : "Observaciones de médico auditor o coordinación..."
-                    }
+                    placeholder="Observaciones del Supervisor de Área sobre el reposo..."
                     className="w-full bg-transparent border-0 p-0 text-sm focus:ring-0 resize-none text-slate-700 dark:text-slate-300 placeholder:text-slate-400"
                     rows={4}
                     disabled={isSubmitting || !canReviewLeave || reposoToReview.estado !== "PENDIENTE"}
                   />
                 </div>
-                {role === "RECEPCION" && reposoToReview.estado === "PENDIENTE" && (
-                  <p className="text-[11px] text-amber-600 dark:text-amber-400 leading-relaxed">
-                    Recepción puede validar o rechazar reposos externos previa autorización verbal del médico.
+                {canReviewLeave && reposoToReview.estado === "PENDIENTE" && (
+                  <p className="text-[11px] text-sky-600 dark:text-sky-400 leading-relaxed">
+                    El Supervisor de Área es el único rol autorizado para aprobar o rechazar reposos médicos.
                   </p>
                 )}
               </div>

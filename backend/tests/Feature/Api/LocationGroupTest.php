@@ -63,7 +63,7 @@ class LocationGroupTest extends TestCase
         $zulia = Patient::factory()->create(['location_id' => $this->zulia->id]);
         $doctor = Doctor::factory()->create(['location_id' => $this->central->id]);
 
-        $this->actAs(UserRole::Receptionist, $this->capital);
+        $this->actAs(UserRole::AreaSupervisor, $this->capital);
 
         $ids = $this->ids('/api/v1/patients');
         $this->assertEqualsCanonicalizing([$central->id, $vargas->id], $ids);
@@ -74,19 +74,22 @@ class LocationGroupTest extends TestCase
         $this->getJson("/api/v1/patients/{$central->id}")->assertOk()->assertJsonPath('data.is_visiting', false);
     }
 
-    public function test_group_admin_manages_users_of_the_group_only(): void
+    public function test_only_logical_security_manages_users_across_sedes(): void
     {
-        $admin = $this->actAs(UserRole::Admin, $this->central);
-        $capitalUser = User::factory()->role(UserRole::Nurse)->create(['location_id' => $this->capital->id]);
-        $zuliaUser = User::factory()->role(UserRole::Nurse)->create(['location_id' => $this->zulia->id]);
+        $capitalUser = User::factory()->role(UserRole::Analyst)->create(['location_id' => $this->capital->id]);
+        $zuliaUser = User::factory()->role(UserRole::Analyst)->create(['location_id' => $this->zulia->id]);
 
+        $this->actAs(UserRole::Admin, $this->central);
+        $this->getJson('/api/v1/users?per_page=100')->assertForbidden();
+        $this->patchJson("/api/v1/users/{$capitalUser->id}", ['is_active' => false])->assertForbidden();
+
+        $this->actAs(UserRole::LogicalSecurity, $this->central);
         $ids = $this->ids('/api/v1/users?per_page=100');
         $this->assertContains($capitalUser->id, $ids);
-        $this->assertNotContains($zuliaUser->id, $ids);
+        $this->assertContains($zuliaUser->id, $ids);
 
         $this->patchJson("/api/v1/users/{$capitalUser->id}", ['is_active' => false])->assertOk();
-        $this->patchJson("/api/v1/users/{$zuliaUser->id}", ['is_active' => false])->assertForbidden();
-        $this->assertNotNull($admin);
+        $this->patchJson("/api/v1/users/{$zuliaUser->id}", ['is_active' => false])->assertOk();
     }
 
     public function test_employee_of_one_group_sede_books_in_another_and_both_sedes_see_it(): void
@@ -116,7 +119,7 @@ class LocationGroupTest extends TestCase
         $patient = Patient::factory()->create(['location_id' => $this->central->id]);
         MedicalLeave::factory()->create(['patient_id' => $patient->id, 'location_id' => $this->central->id]);
 
-        $this->actAs(UserRole::Receptionist, $this->zulia);
+        $this->actAs(UserRole::AreaSupervisor, $this->zulia);
         $this->getJson("/api/v1/patients/{$patient->id}")->assertNotFound();
 
         $this->postJson('/api/v1/service-commissions', ['national_id' => $patient->national_id, 'reason' => 'Inspección de almacenes'])
@@ -150,7 +153,7 @@ class LocationGroupTest extends TestCase
             'location_id' => $this->zulia->id, 'status' => AppointmentStatus::Completed, 'scheduled_date' => today(),
         ]);
 
-        $this->actAs(UserRole::Receptionist, $this->capital); // same group as the origin
+        $this->actAs(UserRole::AreaSupervisor, $this->capital); // same group as the origin
         $this->assertContains($apt->id, $this->ids('/api/v1/appointments'));
 
         $this->actAs(UserRole::Admin, $this->zulia);
@@ -170,20 +173,20 @@ class LocationGroupTest extends TestCase
         $this->actAs(UserRole::Doctor, $this->zulia);
         $this->postJson('/api/v1/service-commissions', ['national_id' => $patient->national_id])->assertForbidden();
 
-        $this->actAs(UserRole::Receptionist, $this->capital);
+        $this->actAs(UserRole::AreaSupervisor, $this->capital);
         $this->postJson('/api/v1/service-commissions', ['national_id' => $patient->national_id])->assertUnprocessable();
 
-        $this->actAs(UserRole::Receptionist, $this->zulia);
+        $this->actAs(UserRole::AreaSupervisor, $this->zulia);
         $this->postJson('/api/v1/service-commissions', ['national_id' => 'V-99999999'])->assertNotFound();
         $id = $this->postJson('/api/v1/service-commissions', ['national_id' => strtolower(str_replace('-', '', $patient->national_id))])
             ->assertCreated()->json('data.id');
         $this->postJson('/api/v1/service-commissions', ['national_id' => $patient->national_id])->assertOk()->assertJsonPath('data.id', $id);
 
         // A different, unrelated sede cannot close it
-        $this->actAs(UserRole::Receptionist, $this->lara);
+        $this->actAs(UserRole::AreaSupervisor, $this->lara);
         $this->postJson("/api/v1/service-commissions/{$id}/end")->assertNotFound();
 
-        $this->actAs(UserRole::Receptionist, $this->zulia);
+        $this->actAs(UserRole::AreaSupervisor, $this->zulia);
         $this->postJson("/api/v1/service-commissions/{$id}/end")->assertOk();
         $this->getJson("/api/v1/patients/{$patient->id}")->assertNotFound();
     }

@@ -9,6 +9,8 @@ use App\Exceptions\SlotUnavailableException;
 use App\Models\Appointment;
 use App\Models\Doctor;
 use App\Models\MedicalReferral;
+use App\Models\Patient;
+use App\Models\PatientBeneficiary;
 use App\Models\Specialty;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -114,15 +116,24 @@ class AppointmentService
                 : ($referral?->beneficiary_id !== null ? (int) $referral->beneficiary_id : null);
 
             $isCourtesy = ! empty($data['is_courtesy']);
+            $specialty = Specialty::query()->findOrFail($specialtyId);
 
             if ($isCourtesy) {
                 $beneficiaryId = null;
-            } elseif (! $referral) {
-                $referral = $this->resolveSpecialtyEligibility(
-                    (int) $data['patient_id'],
-                    $beneficiaryId,
-                    $specialtyId
-                );
+            } else {
+                if (! $specialty->requires_appointment) {
+                    throw ValidationException::withMessages([
+                        'specialty_id' => ['La especialidad seleccionada atiende por orden de llegada y no requiere cita previa.'],
+                    ]);
+                }
+
+                if (! $referral) {
+                    $referral = $this->resolveSpecialtyEligibility(
+                        (int) $data['patient_id'],
+                        $beneficiaryId,
+                        $specialty
+                    );
+                }
             }
 
             $this->assertSlotIsFree($doctor, $date, $start);
@@ -139,6 +150,7 @@ class AppointmentService
                     'start_time' => $start,
                     'end_time' => $date->setTimeFromTimeString($start)->addMinutes($doctor->slot_duration_minutes)->format('H:i'),
                     'status' => AppointmentStatus::Pending,
+                    'visit_mode' => 'scheduled',
                     'reason' => $data['reason'],
                     'notes' => $data['notes'] ?? null,
                     'is_courtesy' => $isCourtesy,
@@ -162,6 +174,75 @@ class AppointmentService
             }
 
             $this->recordHistory($appointment, null, AppointmentStatus::Pending, $actor);
+
+            return $appointment;
+        });
+    }
+
+    /**
+     * Records a direct walk-in attendance (e.g. Medicina General or Pediatría)
+     * without prior scheduled appointment, counting it immediately as completed.
+     */
+    public function recordWalkIn(
+        Patient $patient,
+        Doctor $doctor,
+        int $specialtyId,
+        User $actor,
+        ?int $beneficiaryId = null,
+        ?string $reason = null,
+        ?string $notes = null,
+    ): Appointment {
+        return DB::transaction(function () use ($patient, $doctor, $specialtyId, $actor, $beneficiaryId, $reason, $notes) {
+            $doctor->loadMissing(['specialty', 'specialties']);
+
+            if (! $doctor->holdsSpecialty($specialtyId)) {
+                throw ValidationException::withMessages([
+                    'specialty_id' => ['El médico no atiende la especialidad indicada.'],
+                ]);
+            }
+
+            $specialty = Specialty::query()->findOrFail($specialtyId);
+            if ($specialty->requires_appointment) {
+                throw ValidationException::withMessages([
+                    'specialty_id' => ['Solo las especialidades por orden de llegada permiten registro directo sin cita.'],
+                ]);
+            }
+
+            if ($beneficiaryId !== null) {
+                $belongs = PatientBeneficiary::query()
+                    ->whereKey($beneficiaryId)
+                    ->where('patient_id', $patient->id)
+                    ->where('is_active', true)
+                    ->exists();
+
+                if (! $belongs) {
+                    throw ValidationException::withMessages([
+                        'beneficiary_id' => ['El beneficiario no pertenece al paciente o está inactivo.'],
+                    ]);
+                }
+            }
+
+            $now = CarbonImmutable::now();
+
+            $appointment = Appointment::create([
+                'patient_id' => $patient->id,
+                'beneficiary_id' => $beneficiaryId,
+                'doctor_id' => $doctor->id,
+                'specialty_id' => $specialty->id,
+                'location_id' => $doctor->location_id ?? $patient->location_id,
+                'scheduled_date' => $now->toDateString(),
+                'start_time' => $now->format('H:i'),
+                'end_time' => $now->addMinutes(max(5, $doctor->slot_duration_minutes))->format('H:i'),
+                'status' => AppointmentStatus::Completed,
+                'visit_mode' => 'walk_in',
+                'reason' => $reason ?: "Asistencia por orden de llegada ({$specialty->name})",
+                'notes' => $notes,
+                'created_by' => $actor->id,
+                'started_at' => $now,
+                'completed_at' => $now,
+            ]);
+
+            $this->recordHistory($appointment, null, AppointmentStatus::Completed, $actor, 'Asistencia por orden de llegada');
 
             return $appointment;
         });
@@ -265,13 +346,13 @@ class AppointmentService
      * referral or a previously completed appointment in that specialty for the exact person
      * (titular or specific beneficiary). Returns the pending referral to consume, if any.
      */
-    private function resolveSpecialtyEligibility(int $patientId, ?int $beneficiaryId, int $specialtyId): ?MedicalReferral
+    private function resolveSpecialtyEligibility(int $patientId, ?int $beneficiaryId, Specialty $specialty): ?MedicalReferral
     {
-        $specialty = Specialty::query()->findOrFail($specialtyId);
-
         if (! $specialty->requires_referral) {
             return null;
         }
+
+        $specialtyId = (int) $specialty->id;
 
         $pendingReferral = MedicalReferral::query()
             ->where('patient_id', $patientId)

@@ -27,19 +27,34 @@ class PatientPolicy
             return $patient->user_id === $user->id;
         }
 
-        // Staff reach patients allowed by Patient::visibleTo() (doctors only see patients they have treated).
+        if ($user->hasRole(UserRole::Receptionist)) {
+            return false;
+        }
+
+        if ($user->hasRole(UserRole::Doctor)) {
+            if (Patient::query()->visibleTo($user)->whereKey($patient->getKey())->exists()) {
+                return true;
+            }
+
+            $doctor = $user->doctor()->with(['specialty', 'specialties'])->first();
+
+            return $doctor !== null
+                && $doctor->holdsWalkInSpecialty()
+                && $user->canAccessLocation($patient->location_id);
+        }
+
         return $user->role->isStaff() && Patient::query()->visibleTo($user)->whereKey($patient->getKey())->exists();
     }
 
     public function create(User $user): bool
     {
-        return $user->hasRole(UserRole::SuperAdmin, UserRole::Admin, UserRole::Receptionist);
+        return $user->isSupervisoryOrAdmin();
     }
 
     /** Manual registration is the exception for people missing from the corporate directory. */
     public function createManual(User $user): bool
     {
-        return $user->hasRole(UserRole::SuperAdmin, UserRole::Admin);
+        return $user->isSupervisoryOrAdmin();
     }
 
     public function update(User $user, Patient $patient): bool
@@ -48,8 +63,15 @@ class PatientPolicy
             return true;
         }
 
-        return $user->hasRole(UserRole::Admin, UserRole::Receptionist)
-            && $user->canAccessLocation($patient->location_id);
+        if ($user->hasRole(UserRole::Admin, UserRole::AreaSupervisor, UserRole::Analyst)) {
+            return $user->canAccessLocation($patient->location_id);
+        }
+
+        if ($user->hasRole(UserRole::Doctor)) {
+            return $this->view($user, $patient);
+        }
+
+        return false;
     }
 
     public function delete(User $user, Patient $patient): bool

@@ -3,6 +3,7 @@
 import { DEPARTAMENTOS } from "@/lib/constants";
 import { PacienteFormValues, pacienteSchema } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/modules/auth/auth.store";
 import { usePacientesStore } from "@/modules/pacientes/pacientes.store";
 import { Beneficiario, Paciente, ParentescoBeneficiario } from "@/types";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -41,8 +42,12 @@ export function NuevoPacienteModal({
   onClose,
 }: NuevoPacienteModalProps) {
   const { addPaciente, updatePaciente, departments } = usePacientesStore();
+  const role = useAuthStore((s) => s.user?.role);
+  const isAnalystOnly = role === "ANALISTA";
+  const isDoctorOnly = role === "MEDICO";
   const [submitError, setSubmitError] = useState<string | null>(null);
   const isEditing = !!paciente;
+  const [enforceChildAgeLimit, setEnforceChildAgeLimit] = useState(false);
 
   // Estado local para los beneficiarios (Familiares directos)
   const [beneficiaries, setBeneficiaries] = useState<Beneficiario[]>(
@@ -126,18 +131,26 @@ export function NuevoPacienteModal({
     }
 
     if (newBForm.relationship === "hijo" || newBForm.relationship === "hija") {
-      if (!newBForm.birth_date) {
-        setBFormError("La fecha de nacimiento es obligatoria para hijos beneficiarios");
+      if (enforceChildAgeLimit && !newBForm.birth_date) {
+        setBFormError(
+          "La fecha de nacimiento es obligatoria cuando está activo el límite de 25 años",
+        );
         return;
       }
-      const age = calculateAgeYears(newBForm.birth_date);
-      if (age === null || age < 0) {
-        setBFormError("La fecha de nacimiento del hijo beneficiario no puede ser futura");
-        return;
-      }
-      if (age > 25) {
-        setBFormError("Los hijos beneficiarios deben tener una edad máxima de 25 años");
-        return;
+      if (newBForm.birth_date) {
+        const age = calculateAgeYears(newBForm.birth_date);
+        if (age === null || age < 0) {
+          setBFormError(
+            "La fecha de nacimiento del hijo beneficiario no puede ser futura",
+          );
+          return;
+        }
+        if (enforceChildAgeLimit && age > 25) {
+          setBFormError(
+            "Los hijos beneficiarios deben tener una edad máxima de 25 años",
+          );
+          return;
+        }
       }
     }
 
@@ -182,10 +195,23 @@ export function NuevoPacienteModal({
   const onSubmit = async (data: PacienteFormValues) => {
     setSubmitError(null);
 
-    const payload = {
-      ...data,
-      beneficiaries: beneficiaries,
-    };
+    const payload = isAnalystOnly
+      ? {
+          beneficiaries,
+          enforceChildAgeLimit,
+        }
+      : isDoctorOnly
+        ? {
+            grupoSanguineo: data.grupoSanguineo,
+            alergias: data.alergias,
+            contactoEmergenciaNombre: data.contactoEmergenciaNombre,
+            contactoEmergenciaTelefono: data.contactoEmergenciaTelefono,
+          }
+        : {
+            ...data,
+            beneficiaries,
+            enforceChildAgeLimit,
+          };
 
     const ok =
       isEditing && paciente
@@ -206,7 +232,8 @@ export function NuevoPacienteModal({
 
   const modalInputCls =
     "w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-blue-500/80 focus:ring-2 focus:ring-blue-500/20 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-400 dark:placeholder:text-slate-600";
-  const modalLabelCls = "block text-xs font-medium text-slate-700 dark:text-slate-700 dark:text-slate-300";
+  const modalLabelCls =
+    "block text-xs font-medium text-slate-700 dark:text-slate-700 dark:text-slate-300";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-hidden">
@@ -219,7 +246,7 @@ export function NuevoPacienteModal({
         {/* ── CABECERA ── */}
         <div className="px-6 sm:px-8 py-5 border-b border-slate-100 dark:border-slate-800 bg-sky-50/70 dark:bg-slate-950/70 flex items-center justify-between">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-sky-500/20 shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-linear-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-sky-500/20 shrink-0">
               {paciente ? (
                 `${paciente.nombre[0]}${paciente.apellido[0]}`
               ) : (
@@ -271,6 +298,8 @@ export function NuevoPacienteModal({
           )}
 
           {/* ── SECCIÓN 1: DATOS PERSONALES Y CONTACTO ── */}
+          {!isAnalystOnly && !isDoctorOnly && (
+          <>
           <div className="space-y-4">
             <div className="flex items-center gap-2 text-sky-700 dark:text-cyan-400 font-semibold text-sm uppercase tracking-wider">
               <User className="w-4 h-4" />
@@ -460,10 +489,15 @@ export function NuevoPacienteModal({
               </div>
             </div>
           </div>
+          </>
+          )}
 
-          <div className="h-px bg-slate-200 dark:bg-slate-800/80" />
+          {!isAnalystOnly && !isDoctorOnly && (
+            <div className="h-px bg-slate-200 dark:bg-slate-800/80" />
+          )}
 
           {/* ── SECCIÓN 3: FICHA MÉDICA Y DE EMERGENCIA ── */}
+          {!isAnalystOnly && (
           <div className="space-y-4">
             <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-semibold text-sm uppercase tracking-wider">
               <HeartPulse className="w-4 h-4" />
@@ -540,10 +574,14 @@ export function NuevoPacienteModal({
               </div>
             </div>
           </div>
+          )}
 
-          <div className="h-px bg-slate-200 dark:bg-slate-800/80" />
+          {!isAnalystOnly && !isDoctorOnly && (
+            <div className="h-px bg-slate-200 dark:bg-slate-800/80" />
+          )}
 
           {/* ── SECCIÓN 4: NÚCLEO FAMILIAR / BENEFICIARIOS DIRECTOS ── */}
+          {!isDoctorOnly && (
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
@@ -558,6 +596,16 @@ export function NuevoPacienteModal({
                   Familiares directos con derecho a atención institucional
                   (Padres, Hijos y Cónyuge).
                 </p>
+                <label className="mt-2 inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                  <input
+                    id="enforce-child-age-limit-toggle"
+                    type="checkbox"
+                    checked={enforceChildAgeLimit}
+                    onChange={(e) => setEnforceChildAgeLimit(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span>Limitar edad de hijos beneficiarios a máximo 25 años (opcional)</span>
+                </label>
               </div>
 
               {!showAddBeneficiary && (
@@ -677,7 +725,12 @@ export function NuevoPacienteModal({
                   {/* Fecha Nacimiento */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                      Fecha de Nacimiento{(newBForm.relationship === "hijo" || newBForm.relationship === "hija") ? " * (máx. 25 años)" : ""}
+                      Fecha de Nacimiento
+                      {enforceChildAgeLimit &&
+                      (newBForm.relationship === "hijo" ||
+                        newBForm.relationship === "hija")
+                        ? " * (máx. 25 años)"
+                        : ""}
                     </label>
                     <input
                       type="date"
@@ -820,6 +873,7 @@ export function NuevoPacienteModal({
               </div>
             )}
           </div>
+          )}
         </form>
 
         {/* ── PIE DE ACCIONES ── */}

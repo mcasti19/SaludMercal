@@ -64,7 +64,9 @@ class UserRequest extends FormRequest
             ],
             // Territorial staff must belong to a sede, otherwise they could not be confined to one.
             'location_id' => [
-                Rule::requiredIf(fn () => $this->user()->hasNationalUserScope() && $this->targetIsTerritorialStaff($target)),
+                Rule::requiredIf(fn () => $this->user()->hasNationalUserScope()
+                    && $this->targetIsTerritorialStaff($target)
+                    && ($isCreating || $target->location_id === null || $this->exists('location_id'))),
                 'nullable',
                 'integer',
                 'exists:locations,id',

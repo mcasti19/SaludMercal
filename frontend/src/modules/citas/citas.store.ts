@@ -75,6 +75,7 @@ export function mapApiAppointment(a: ApiAppointment): Cita {
         }
       : undefined,
     estado: STATUS_API_TO_UI[a.status] ?? "PENDIENTE",
+    modalidad: a.visit_mode ?? "scheduled",
     motivo: a.reason,
     notas: a.notes ?? undefined,
     esCortesia: a.is_courtesy ?? false,

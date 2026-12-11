@@ -1,5 +1,6 @@
 "use client";
 
+import { MercalLogo } from "@/components/shared/MercalLogo";
 import {
   Sidebar,
   SidebarContent,
@@ -24,7 +25,6 @@ import {
   Stethoscope,
   Users,
 } from "lucide-react";
-import { MercalLogo } from "@/components/shared/MercalLogo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -37,8 +37,8 @@ export function AppSidebar() {
   // Seguridad Lógica strictly manages access, users, and security (no clinical data)
   const isSecurityRole = user?.role === "SEGURIDAD_LOGICA";
   const isDoctorRole = user?.role === "MEDICO";
-  const canManageUsers =
-    user?.role === "SUPERADMIN" || user?.role === "ADMIN" || isSecurityRole;
+  const isReceptionRole = user?.role === "RECEPCION";
+  const isAnalystRole = user?.role === "ANALISTA";
 
   const navItems = isSecurityRole
     ? [
@@ -49,7 +49,7 @@ export function AppSidebar() {
           exact: false,
         },
       ]
-    : isDoctorRole
+    : isReceptionRole
       ? [
           {
             href: "/citas",
@@ -57,67 +57,75 @@ export function AppSidebar() {
             icon: CalendarClock,
             exact: false,
           },
-          {
-            href: "/pacientes",
-            label: "Pacientes",
-            icon: Users,
-            exact: false,
-          },
-          {
-            href: "/reposos",
-            label: "Reposos",
-            icon: FileBox,
-            exact: false,
-          },
         ]
-      : [
-        {
-          href: "/",
-          label: "Dashboard",
-          icon: LayoutDashboard,
-          exact: true,
-        },
-        {
-          href: "/citas",
-          label: "Citas Médicas",
-          icon: CalendarClock,
-          exact: false,
-        },
-        {
-          href: "/pacientes",
-          label: "Pacientes",
-          icon: Users,
-          exact: false,
-        },
-        {
-          href: "/medicos",
-          label: "Médicos",
-          icon: Stethoscope,
-          exact: false,
-        },
-        ...(canManageUsers
+      : isAnalystRole
+        ? [
+            {
+              href: "/pacientes",
+              label: "Pacientes",
+              icon: Users,
+              exact: false,
+            },
+          ]
+        : isDoctorRole
           ? [
               {
-                href: "/usuarios",
-                label: "Usuarios y Accesos",
-                icon: ShieldCheck,
+                href: "/citas",
+                label: "Citas Médicas",
+                icon: CalendarClock,
+                exact: false,
+              },
+              {
+                href: "/pacientes",
+                label: "Pacientes",
+                icon: Users,
+                exact: false,
+              },
+              {
+                href: "/reposos",
+                label: "Reposos",
+                icon: FileBox,
                 exact: false,
               },
             ]
-          : []),
-        {
-          href: "/reportes",
-          label: "Reportes",
-          icon: BarChart3,
-          exact: false,
-        },
-        {
-          href: "/reposos",
-          label: "Reposos",
-          icon: FileBox,
-          exact: false,
-        },
-      ];
+          : [
+              {
+                href: "/",
+                label: "Dashboard",
+                icon: LayoutDashboard,
+                exact: true,
+              },
+              {
+                href: "/citas",
+                label: "Citas Médicas",
+                icon: CalendarClock,
+                exact: false,
+              },
+              {
+                href: "/pacientes",
+                label: "Pacientes",
+                icon: Users,
+                exact: false,
+              },
+              {
+                href: "/medicos",
+                label: "Médicos",
+                icon: Stethoscope,
+                exact: false,
+              },
+              {
+                href: "/reportes",
+                label: "Reportes",
+                icon: BarChart3,
+                exact: false,
+              },
+              {
+                href: "/reposos",
+                label: "Reposos",
+                icon: FileBox,
+                exact: false,
+              },
+            ];
 
   const isActive = (item: (typeof navItems)[0]) => {
     if (item.exact) return pathname === item.href;

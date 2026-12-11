@@ -19,7 +19,7 @@ class DoctorPolicy
 
     public function create(User $user): bool
     {
-        return $user->isAdmin();
+        return $user->isSupervisoryOrAdmin();
     }
 
     public function update(User $user, Doctor $doctor): bool
@@ -28,7 +28,7 @@ class DoctorPolicy
             return true;
         }
 
-        return $user->isAdmin()
+        return $user->isSupervisoryOrAdmin()
             && $user->canAccessLocation($doctor->location_id);
     }
 

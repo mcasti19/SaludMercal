@@ -6,12 +6,22 @@ import { AuthUser } from "@/types";
 import { apiLogin, apiLogout, apiMe, setAuthToken, getAuthToken, ApiUser } from "@/lib/api";
 
 /** Roles con acceso al panel de administración */
-export const ADMIN_ROLES = ["SUPERADMIN", "SEGURIDAD_LOGICA", "DESARROLLADOR", "ADMIN", "RECEPCION", "MEDICO", "ENFERMERIA"] as const;
+export const ADMIN_ROLES = [
+  "SUPERADMIN",
+  "SEGURIDAD_LOGICA",
+  "DESARROLLADOR",
+  "ADMIN",
+  "SUPERVISOR_AREA",
+  "ANALISTA",
+  "RECEPCION",
+  "MEDICO",
+] as const;
 
 /** Retorna la ruta de inicio según el rol del usuario */
 export function getRedirectPath(role: AuthUser["role"]): string {
   if (role === "SEGURIDAD_LOGICA") return "/usuarios";
-  if (role === "MEDICO") return "/citas";
+  if (role === "MEDICO" || role === "RECEPCION") return "/citas";
+  if (role === "ANALISTA") return "/pacientes";
   return (ADMIN_ROLES as readonly string[]).includes(role) ? "/" : "/portal";
 }
 
@@ -22,9 +32,10 @@ function toRoleLabel(role: string): string {
     SEGURIDAD_LOGICA: "Seguridad Lógica (OTIC)",
     DESARROLLADOR:    "Desarrollador (Soporte)",
     ADMIN:            "Administrador de Sede",
+    SUPERVISOR_AREA:  "Supervisor de Área",
+    ANALISTA:         "Analista",
     RECEPCION:        "Recepción",
     MEDICO:           "Médico",
-    ENFERMERIA:       "Enfermería",
     EMPLEADO:         "Empleado",
   };
   return labels[role] ?? role;
@@ -36,9 +47,10 @@ const API_ROLE_MAP: Record<string, AuthUser["role"]> = {
   logical_security: "SEGURIDAD_LOGICA",
   developer:        "DESARROLLADOR",
   admin:            "ADMIN",
+  area_supervisor:  "SUPERVISOR_AREA",
+  analyst:          "ANALISTA",
   receptionist:     "RECEPCION",
   doctor:           "MEDICO",
-  nurse:            "ENFERMERIA",
   employee:         "EMPLEADO",
 };
 

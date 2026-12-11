@@ -1,17 +1,17 @@
 # Plan de Implementación — Cambios Acordados en Reunión
 
 **Fecha de evaluación inicial:** 2026-12-04  
-**Última actualización:** 2026-12-09 (citas de cortesía, restricción de citas regulares al empleado, suavizado de modales; hallazgos añadidos al final)  
+**Última actualización:** 2026-12-11 (implementación completa de requerimientos `17`–`26` y reglas de negocio en [REGLAS_DE_NEGOCIO.md](./REGLAS_DE_NEGOCIO.md))  
 **Rama evaluada:** `developer`
 
 ---
 
 ## Resumen Ejecutivo
 
-Estado actual de los **16 requerimientos** del documento de reunión frente al código del repositorio:
+Estado actual de los **26 requerimientos** acordados con el cliente y personal de Salud frente al código del repositorio (consolidado funcional en [REGLAS_DE_NEGOCIO.md](./REGLAS_DE_NEGOCIO.md)):
 
-- ✅ **Listos:** 14 puntos (`1`, `2`, `3`, `4`, `5`, `7`, `8`, `9`, `11`, `12`, `13`, `14`, `15`, `16`)
-- ❌ **Faltantes:** 2 puntos (`6` — diferido por solicitud del cliente; `10` — bloqueado a la espera del nombre oficial)
+- ✅ **Listos:** 24 puntos (`1`, `2`, `3`, `4`, `5`, `7`, `8`, `9`, `11`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20`, `21`, `22`, `23`, `24`, `25`, `26`)
+- ❌ **Faltantes / Pendientes de definición:** 2 puntos (`6` — diferido por solicitud del cliente; `10` — bloqueado a la espera del nombre oficial)
 
 ---
 
@@ -35,6 +35,16 @@ Estado actual de los **16 requerimientos** del documento de reunión frente al c
 | 14 | Reposos no descargables; carga manual del escaneo por analista/supervisor | ✅ Listo | Constancia PDF retirada; adjunto obligatorio y modal `CargarReposoModal` en panel admin |
 | 15 | Estadísticas descargables en documento Excel (`.xlsx`) | ✅ Listo | Exportación nativa `.xlsx` multi-hoja implementada con `XlsxReportWriter` |
 | 16 | Usar el logo original sin modificar + nombre del punto 12 | ✅ Listo | Aplicado `LogoOficial.png` original + `"SERVICIO MEDICO MERCAL C.A."` |
+| 17 | Nuevo rol `"Analista"` (solo Pacientes y solo edita grupo familiar del Empleado) *(2026-12-09)* | ✅ Listo | Rol `analyst` / `ANALISTA` restringido a `/pacientes` y edición exclusiva de `beneficiaries` |
+| 18 | Nuevo rol `"Supervisor de Área"` único aprobador de reposos y sin permisos de eliminación *(2026-12-09)* | ✅ Listo | Rol `area_supervisor`, `delete` bloqueado en todas las políticas y único rol para cargar/aprobar/rechazar reposos |
+| 19 | Rol `"Médico"` debe poder cargar información médica del paciente *(2026-12-09)* | ✅ Listo | Edición de ficha clínica habilitada al Médico en `PatientPolicy` / `PatientController` y `PacienteDetalleContent` |
+| 20 | Eliminar el rol `"Enfermera"` / `"Enfermería"` *(2026-12-09)* | ✅ Listo | `UserRole::Nurse` / `ENFERMERIA` eliminado en backend, seeders, políticas, frontend y tests |
+| 21 | Limitación de 25 años en hijos beneficiarios opcional (switch apagado por defecto) *(2026-12-09)* | ✅ Listo | `enforce_child_age_limit` opcional (apagado por defecto) en `PatientRequest` y `NuevoPacienteModal` |
+| 22 | Emitir únicamente Informe Médico (sin récipe ni emisión de reposos) *(2026-12-09)* | ✅ Listo | Plantilla `medical_report.blade.php`, ruta `medical-report` y botones actualizados a `"Informe Médico (PDF)"` |
+| 23 | Delimitar el rol `"Recepción"` exclusivamente al módulo de Citas *(2026-12-09)* | ✅ Listo | `Receptionist` bloqueado en Pacientes/Exámenes/Reposos/Reportes; frontend limitado a `/citas` |
+| 24 | Atención sin cita previa (orden de llegada) para Medicina General y Pediatría + botón de asistencia en ficha *(2026-12-09)* | ✅ Listo | `requires_appointment=false`, bloqueo de cita previa, buscador por cédula y botón `"Asistió a <Especialidad>"` |
+| 25 | Solo Seguridad Lógica puede ver y administrar Roles, Usuarios y Permisos *(2026-12-11)* | ✅ Listo | `UserPolicy` y `UserRole::canManageUsers` limitados a `LogicalSecurity`; sidebar y rutas restringidas |
+| 26 | Reportes con filtro por Mes/Año + métricas y gráficas de reposos por Área, Especialidad y Mes *(2026-12-11)* | ✅ Listo | `ReportController` (`year`/`month`, `by_area`, `by_specialty`, `by_month`), `RepososAnalyticsSection` y `ReportesContent` |
 
 ---
 
@@ -153,20 +163,74 @@ Estado actual de los **16 requerimientos** del documento de reunión frente al c
 
 ---
 
+## Nuevos Requerimientos del Personal de Salud (Fecha: 2026-12-09)
+
+### 17. Nuevo rol `"Analista"` *(Fecha: 2026-12-09)*
+- **Estado:** ✅ **Listo**.
+- **Implementado:** `UserRole::Analyst`, cuenta `analista` en `UserSeeder.php`, acceso exclusivo a `/pacientes` (`/pacientes/[id]`) en `AppSidebar.tsx` y `DashboardShell.tsx`, y edición restringida únicamente a `beneficiaries` en `PatientController::update` / `NuevoPacienteModal.tsx`. Probado en `RolesAndWalkInTest`.
+
+### 18. Nuevo rol `"Supervisor de Área"` — acceso amplio sin eliminación y único aprobador/cargador de reposos *(Fecha: 2026-12-09)*
+- **Estado:** ✅ **Listo**.
+- **Implementado:** `UserRole::AreaSupervisor`, cuenta `supervisor` en `UserSeeder.php`, negación de `delete()` en todas las políticas (`PatientPolicy`, `AppointmentPolicy`, `DoctorPolicy`, `MedicalLeavePolicy`, `MedicalExamPolicy`, `UserPolicy`) y en UI, y exclusividad total en `MedicalLeavePolicy::create` / `review` y `AdminRepososContent.tsx` / `CitasContent.tsx`. Probado en `DocumentsTest` y `RolesAndWalkInTest`.
+
+### 19. Carga de información médica del paciente por el rol `"Médico"` *(Fecha: 2026-12-09)*
+- **Estado:** ✅ **Listo**.
+- **Implementado:** `PatientPolicy::update`, `PatientController::update` (solo `blood_type`, `allergies`, `emergency_contact_*`), y edición clínica en `PacienteDetalleContent.tsx` / `NuevoPacienteModal.tsx`. Probado en `RolesAndWalkInTest`.
+
+### 20. Eliminar el rol `"Enfermera"` / `"Enfermería"` (`nurse`) *(Fecha: 2026-12-09)*
+- **Estado:** ✅ **Listo**.
+- **Implementado:** `UserRole::Nurse` / `ENFERMERIA` eliminado por completo en backend, seeders, políticas, frontend y tests (`test_nurse_role_is_removed_and_rejected`).
+
+### 21. Hacer opcional la limitación de 25 años en hijos beneficiarios *(Fecha: 2026-12-09)*
+- **Estado:** ✅ **Listo**.
+- **Implementado:** `enforce_child_age_limit` (apagado por defecto) en `PatientRequest.php`, `pacientes.store.ts`, `api.ts` y toggle `"Limitar edad de hijos beneficiarios a máximo 25 años (opcional)"` en `NuevoPacienteModal.tsx`. Probado en `DocumentsTest`.
+
+### 22. Emitir únicamente Informe Médico (sin récipe ni emisión de reposos) *(Fecha: 2026-12-09)*
+- **Estado:** ✅ **Listo**.
+- **Implementado:** Nueva plantilla `backend/resources/views/pdf/medical_report.blade.php`, `AppointmentController::medicalReport` (`/medical-report` y alias), y botones actualizados a **"Informe Médico"** en `CitasContent.tsx`, `PacienteDetalleContent.tsx`, `PortalCitasContent.tsx`, `PortalExpedienteContent.tsx` y `api.ts`.
+
+### 23. Delimitar el rol `"Recepción"` exclusivamente al módulo de Citas *(Fecha: 2026-12-09)*
+- **Estado:** ✅ **Listo**.
+- **Implementado:** `Receptionist` bloqueado en `PatientPolicy`, `MedicalLeavePolicy`, `MedicalExamPolicy`, `ServiceCommissionPolicy` y `ReportController`; navegación limitada a `/citas` en `AppSidebar.tsx` y `DashboardShell.tsx`. Probado en `RolesAndWalkInTest`.
+
+### 24. Atención por orden de llegada (SIN cita previa) para Medicina General y Pediatría *(Fecha: 2026-12-09)*
+- **Estado:** ✅ **Listo**.
+- **Implementado:** Columna `requires_appointment` en `specialties` (`false` en `Medicina General` y `Pediatría`) y `visit_mode` en `appointments`; bloqueo de cita previa en `AppointmentService::book` y `SolicitarCitaModal.tsx`; búsqueda por cédula `walk_in_lookup` y endpoint `POST /patients/{patient}/walk-in-attendance` (`AppointmentService::recordWalkIn`) integrados con botones `"Asistió a Medicina General"` / `"Asistió a Pediatría"` en `PacienteDetalleContent.tsx`. Probado en `RolesAndWalkInTest` y `MedicalReferralTest`.
+
+### 25. Exclusividad de Seguridad Lógica sobre Usuarios, Roles y Permisos *(Fecha: 2026-12-11)*
+- **Estado:** ✅ **Listo**.
+- **Implementado:** `UserRole::canManageUsers()`, `UserRole::hasNationalUserScope()` y `UserPolicy` limitados únicamente a `UserRole::LogicalSecurity` (`SuperAdmin`, `Admin`, `AreaSupervisor` y el resto de roles reciben `403 Forbidden` en `/api/v1/users*`). En frontend (`AppSidebar.tsx`, `DashboardShell.tsx`), el enlace `/usuarios` y el acceso a la ruta quedaron restringidos exclusivamente a `SEGURIDAD_LOGICA`. Probado en `SuperAdminVisibilityTest`, `DeveloperRoleTest`, `LocationGroupTest`, `Phase1HardeningTest` y `ResourcesTest`.
+
+### 26. Filtros por Mes/Año en Reportes y Gráficas de Reposos por Área, Especialidad y Mes *(Fecha: 2026-12-11)*
+- **Estado:** ✅ **Listo**.
+- **Implementado:** `ReportController` admite filtros `year` y `month` tanto en `/api/v1/reports/summary` como en `/api/v1/reports/export` (`xlsx`, `pdf`, `csv`), agregando `medical_leaves.by_area`, `medical_leaves.by_specialty`, `medical_leaves.by_month`, `approved_days_in_range` y exportación actualizada en `report_summary.blade.php` / Excel. En frontend, `ReportesContent.tsx` y `RepososAnalyticsSection.tsx` incorporan controles de Mes y Año, KPIs de reposos y gráficas interactivas por mes, área y especialidad. Probado en `DocumentsTest`.
+
+---
+
 ## Plan de Trabajo Pendiente
 
-### Fase A — Definiciones del cliente
-- [x] Logo oficial (11, 16).
+### Fase A — Definiciones resueltas y pendientes menores
+- [x] Logo oficial (11, 16), Citas de cortesía y exclusividad al empleado (8, 9).
+- [x] Supervisor de Área como único cargador/aprobador/rechazador de reposos internos y externos (18).
+- [x] Buscador por cédula para atención por orden de llegada en Medicina General y Pediatría (24).
+- [x] Switch de 25 años en hijos beneficiarios opcional y apagado por defecto en formulario (21).
 - [ ] Nombre oficial que reemplaza a `"Coordinación de Salud Laboral"` (10).
-- [x] Citas de cortesía: registra el personal (recepción/admin) a nombre del empleado que autoriza (8, 9). *Confirmar con el cliente.*
 
 ### Fase B — Identidad visual
 - [x] Logo en login, sidebars y PDFs (11, 16).
 - [ ] Actualizar nombre de Coordinación en PDFs (10).
 - [x] Modales blancos/pastel (13).
 
-### Fase C — Flujos clínicos
+### Fase C — Flujos clínicos y roles (Actualizada 2026-12-11)
 - [x] Referencias (4), restricción por especialidad (5), citas solo por empleado (8), cortesía (9).
+- [x] Eliminar rol `Enfermería` (`nurse`) en backend, seeders y frontend (20).
+- [x] Delimitar rol `Recepción` únicamente al módulo de Citas (23).
+- [x] Implementar rol `Analista` limitado al módulo de Pacientes y edición exclusiva del grupo familiar del Empleado (17).
+- [x] Implementar rol `Supervisor de Área` (acceso total sin eliminar + único aprobador/cargador de reposos) (18).
+- [x] Habilitar carga de ficha médica del paciente al rol `Médico` (19).
+- [x] Implementar atención sin cita previa (orden de llegada) para `Medicina General` y `Pediatría` con botón de registro de asistencia en ficha del paciente (24).
+- [x] Volver opcional (switch apagado por defecto) el límite de 25 años en hijos beneficiarios (21).
+- [x] Reemplazar emisión de Récipe por emisión exclusiva de Informe Médico PDF (22).
 
 ### Fase D — Notificaciones (diferido)
 - [ ] Alertas internas en la campana y/o correo SMTP institucional (6).

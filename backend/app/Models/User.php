@@ -122,6 +122,21 @@ class User extends Authenticatable
         return $this->hasRole(UserRole::Admin, UserRole::SuperAdmin);
     }
 
+    public function isAreaSupervisor(): bool
+    {
+        return $this->role === UserRole::AreaSupervisor;
+    }
+
+    public function isAnalyst(): bool
+    {
+        return $this->role === UserRole::Analyst;
+    }
+
+    public function isSupervisoryOrAdmin(): bool
+    {
+        return $this->hasRole(UserRole::SuperAdmin, UserRole::Admin, UserRole::AreaSupervisor);
+    }
+
     public function isSuperAdmin(): bool
     {
         return $this->role === UserRole::SuperAdmin;

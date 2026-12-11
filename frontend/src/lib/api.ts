@@ -129,6 +129,7 @@ export interface ApiCatalogItem {
   phone?: string | null;
   is_headquarters?: boolean | null;
   requires_referral?: boolean;
+  requires_appointment?: boolean;
   is_active?: boolean;
 }
 
@@ -231,6 +232,7 @@ export interface ApiAppointment {
   start_time: string;
   end_time: string;
   status: string;
+  visit_mode?: "scheduled" | "walk_in";
   reason: string;
   notes?: string | null;
   is_courtesy?: boolean;
@@ -273,8 +275,22 @@ export interface ApiMedicalLeave {
   created_at: string;
 }
 
+export interface ApiLeaveBreakdownItem {
+  id: number | null;
+  name: string;
+  total_leaves: number;
+  total_days: number;
+}
+
+export interface ApiLeaveMonthlyPoint {
+  month: number;
+  label: string;
+  total_leaves: number;
+  total_days: number;
+}
+
 export interface ApiReportSummary {
-  range: { from: string; to: string };
+  range: { from: string; to: string; year?: number; month?: number | null };
   appointments: {
     total: number;
     completion_rate: number;
@@ -294,7 +310,17 @@ export interface ApiReportSummary {
     };
   };
   patients: { total: number; active: number };
-  medical_leaves: { pending: number; approved_in_range: number };
+  medical_leaves: {
+    pending: number;
+    pending_in_range?: number;
+    approved_in_range: number;
+    rejected_in_range?: number;
+    total_in_range?: number;
+    approved_days_in_range?: number;
+    by_area?: ApiLeaveBreakdownItem[];
+    by_specialty?: ApiLeaveBreakdownItem[];
+    by_month?: ApiLeaveMonthlyPoint[];
+  };
 }
 
 // ─── API Functions: Auth ─────────────────────────────────────────────────────
@@ -362,6 +388,7 @@ export async function apiGetPatients(params?: {
   department_id?: number;
   location_id?: number;
   is_active?: boolean;
+  walk_in_lookup?: boolean;
 }): Promise<ApiPatient[]> {
   const query = new URLSearchParams();
   query.set("per_page", "100");
@@ -371,6 +398,7 @@ export async function apiGetPatients(params?: {
   if (params?.location_id) query.set("location_id", String(params.location_id));
   if (params?.is_active !== undefined)
     query.set("is_active", params.is_active ? "1" : "0");
+  if (params?.walk_in_lookup) query.set("walk_in_lookup", "1");
 
   const res = await apiFetch<{ data: ApiPatient[] }>(
     `/v1/patients?${query.toString()}`,
@@ -430,6 +458,7 @@ export async function apiUpdatePatient(
     emergency_contact_name?: string | null;
     emergency_contact_phone?: string | null;
     is_active?: boolean;
+    enforce_child_age_limit?: boolean;
     beneficiaries?: Partial<ApiBeneficiary & { _delete?: boolean }>[];
   }>,
 ): Promise<ApiPatient> {
@@ -487,6 +516,25 @@ export async function apiSyncPatientFromDirectory(id: number | string): Promise<
 
 export async function apiDeletePatient(id: number | string): Promise<void> {
   await apiFetch(`/v1/patients/${id}`, { method: "DELETE" });
+}
+
+export async function apiRecordWalkInAttendance(
+  patientId: number | string,
+  payload: {
+    specialty_id: number;
+    beneficiary_id?: number | null;
+    reason?: string | null;
+    notes?: string | null;
+  },
+): Promise<ApiAppointment> {
+  const res = await apiFetch<{ data: ApiAppointment }>(
+    `/v1/patients/${patientId}/walk-in-attendance`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+  return res.data;
 }
 
 // ─── API Functions: Doctors ──────────────────────────────────────────────────
@@ -890,10 +938,16 @@ export async function apiFetchMedicalExamFile(
 export async function apiGetReportSummary(params?: {
   date_from?: string;
   date_to?: string;
+  year?: number;
+  month?: number | null;
 }): Promise<ApiReportSummary> {
   const query = new URLSearchParams();
   if (params?.date_from) query.set("date_from", params.date_from);
   if (params?.date_to) query.set("date_to", params.date_to);
+  if (params?.year !== undefined) query.set("year", String(params.year));
+  if (params?.month !== undefined && params.month !== null) {
+    query.set("month", String(params.month));
+  }
 
   const res = await apiFetch<{ data: ApiReportSummary }>(
     `/v1/reports/summary${query.toString() ? `?${query.toString()}` : ""}`,
@@ -901,7 +955,7 @@ export async function apiGetReportSummary(params?: {
   return res.data;
 }
 
-export async function apiDownloadAppointmentPrescription(
+export async function apiDownloadAppointmentMedicalReport(
   id: number | string,
 ): Promise<Blob> {
   const token = getAuthToken();
@@ -909,11 +963,11 @@ export async function apiDownloadAppointmentPrescription(
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
   const res = await fetch(
-    `${API_BASE}/api/v1/appointments/${id}/prescription`,
+    `${API_BASE}/api/v1/appointments/${id}/medical-report`,
     { headers },
   );
   if (!res.ok) {
-    throw new Error(`Error descargando récipe (${res.status})`);
+    throw new Error(`Error descargando informe médico (${res.status})`);
   }
   return res.blob();
 }
@@ -922,6 +976,8 @@ export async function apiExportReports(params?: {
   format?: "xlsx" | "csv" | "pdf";
   date_from?: string;
   date_to?: string;
+  year?: number;
+  month?: number | null;
 }): Promise<Blob> {
   const token = getAuthToken();
   const headers: Record<string, string> = { Accept: "*/*" };
@@ -931,6 +987,10 @@ export async function apiExportReports(params?: {
   if (params?.format) query.set("format", params.format);
   if (params?.date_from) query.set("date_from", params.date_from);
   if (params?.date_to) query.set("date_to", params.date_to);
+  if (params?.year !== undefined) query.set("year", String(params.year));
+  if (params?.month !== undefined && params.month !== null) {
+    query.set("month", String(params.month));
+  }
 
   const res = await fetch(
     `${API_BASE}/api/v1/reports/export?${query.toString()}`,

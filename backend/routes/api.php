@@ -56,6 +56,7 @@ Route::prefix('v1')->group(function () {
             Route::post('patients/{patient}/sync-directory', [PatientDirectoryController::class, 'sync']);
 
             Route::get('patients/me', [PatientController::class, 'me']);
+            Route::post('patients/{patient}/walk-in-attendance', [PatientController::class, 'walkInAttendance']);
             Route::apiResource('patients', PatientController::class);
 
             Route::get('patients/{patient}/medical-exams', [MedicalExamController::class, 'index']);
@@ -72,7 +73,8 @@ Route::prefix('v1')->group(function () {
 
             Route::post('appointments/{appointment}/status', [AppointmentController::class, 'transition']);
             Route::patch('appointments/{appointment}/reschedule', [AppointmentController::class, 'reschedule']);
-            Route::get('appointments/{appointment}/prescription', [AppointmentController::class, 'prescription']);
+            Route::get('appointments/{appointment}/medical-report', [AppointmentController::class, 'medicalReport']);
+            Route::get('appointments/{appointment}/prescription', [AppointmentController::class, 'medicalReport']);
             Route::apiResource('appointments', AppointmentController::class)->except('update');
 
             Route::post('medical-referrals/{medical_referral}/cancel', [MedicalReferralController::class, 'cancel']);

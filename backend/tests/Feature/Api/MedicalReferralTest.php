@@ -179,7 +179,8 @@ class MedicalReferralTest extends TestCase
     public function test_non_general_specialty_requires_referral_or_prior_completed_visit_and_isolates_beneficiaries(): void
     {
         $sede = Location::factory()->create();
-        $general = Specialty::factory()->create(['name' => 'Medicina General', 'requires_referral' => false]);
+        $general = Specialty::factory()->create(['name' => 'Medicina General', 'requires_referral' => false, 'requires_appointment' => false]);
+        $directSpec = Specialty::factory()->create(['name' => 'Medicina Interna', 'requires_referral' => false, 'requires_appointment' => true]);
         $cardio = Specialty::factory()->create(['name' => 'Cardiología', 'requires_referral' => true]);
         $trauma = Specialty::factory()->create(['name' => 'Traumatología', 'requires_referral' => true]);
 
@@ -187,6 +188,10 @@ class MedicalReferralTest extends TestCase
         $generalDoc = Doctor::factory()->withWeekdaySchedule()->create([
             'user_id' => $generalUser->id,
             'specialty_id' => $general->id,
+            'location_id' => $sede->id,
+        ]);
+        $directDoc = Doctor::factory()->withWeekdaySchedule()->create([
+            'specialty_id' => $directSpec->id,
             'location_id' => $sede->id,
         ]);
 
@@ -208,14 +213,22 @@ class MedicalReferralTest extends TestCase
 
         Sanctum::actingAs($empUser, ['employee']);
 
-        // 1. Direct booking in Medicina General succeeds without referral or prior visit.
+        // 1. Medicina General is walk-in only (rejects scheduled booking); Medicina Interna books directly.
         $this->postJson('/api/v1/appointments', [
             'doctor_id' => $generalDoc->id,
             'specialty_id' => $general->id,
             'scheduled_date' => $this->nextMonday()->toDateString(),
             'start_time' => '08:00',
-            'reason' => 'Evaluación inicial de Medicina General',
-        ])->assertCreated()->assertJsonPath('data.specialty_id', $general->id);
+            'reason' => 'Intento cita previa en Medicina General',
+        ])->assertJsonValidationErrors('specialty_id');
+
+        $this->postJson('/api/v1/appointments', [
+            'doctor_id' => $directDoc->id,
+            'specialty_id' => $directSpec->id,
+            'scheduled_date' => $this->nextMonday()->toDateString(),
+            'start_time' => '08:00',
+            'reason' => 'Evaluación directa sin requerir referencia',
+        ])->assertCreated()->assertJsonPath('data.specialty_id', $directSpec->id);
 
         // 2. First-time booking in Cardiología (multi-specialty doctor) without referral or completed visit fails.
         $this->postJson('/api/v1/appointments', [

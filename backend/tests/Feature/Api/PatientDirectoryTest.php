@@ -51,10 +51,13 @@ class PatientDirectoryTest extends TestCase
         return $user;
     }
 
-    public function test_reception_opens_an_expediente_from_the_directory_with_the_employees_sede(): void
+    public function test_area_supervisor_opens_an_expediente_from_the_directory_with_the_employees_sede(): void
     {
         $this->employee('V-20111222', 'Sede Central');
         $this->actAs(UserRole::Receptionist, $this->capital);
+        $this->postJson('/api/v1/patients/directory-lookup', ['national_id' => '20111222'])->assertForbidden();
+
+        $this->actAs(UserRole::AreaSupervisor, $this->capital);
 
         $this->postJson('/api/v1/patients/directory-lookup', ['national_id' => '20111222'])
             ->assertOk()->assertJsonPath('data.status', 'available')->assertJsonPath('data.employee.sede', 'Sede Central');
@@ -74,7 +77,7 @@ class PatientDirectoryTest extends TestCase
     public function test_employee_of_another_sede_cannot_be_opened_and_unknown_ids_are_rejected(): void
     {
         $this->employee('V-16444555', 'Zulia');
-        $this->actAs(UserRole::Receptionist, $this->central);
+        $this->actAs(UserRole::AreaSupervisor, $this->central);
 
         $this->postJson('/api/v1/patients/from-directory', ['national_id' => 'V-16444555'])
             ->assertUnprocessable()->assertJsonPath('status', 'other_sede');
@@ -132,7 +135,7 @@ class PatientDirectoryTest extends TestCase
     public function test_commission_opens_the_expediente_from_the_directory_with_its_origin_sede(): void
     {
         $this->employee('V-20111222', 'Sede Central');
-        $this->actAs(UserRole::Receptionist, $this->zulia);
+        $this->actAs(UserRole::AreaSupervisor, $this->zulia);
 
         $this->postJson('/api/v1/service-commissions', ['national_id' => 'V-20111222', 'reason' => 'Auditoría'])
             ->assertCreated()
@@ -144,7 +147,7 @@ class PatientDirectoryTest extends TestCase
 
     public function test_lookups_are_audited_and_rate_limited(): void
     {
-        $user = $this->actAs(UserRole::Receptionist, $this->central);
+        $user = $this->actAs(UserRole::AreaSupervisor, $this->central);
 
         $this->postJson('/api/v1/patients/directory-lookup', ['national_id' => 'V-99999999'])->assertNotFound();
         $this->assertDatabaseHas('audit_logs', ['user_id' => $user->id, 'event' => 'directory_lookup']);

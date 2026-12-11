@@ -75,11 +75,14 @@ interface PacientesState {
   error: string | null;
   search: string;
   setSearch: (search: string) => void;
-  fetchPacientes: (searchQuery?: string) => Promise<void>;
+  fetchPacientes: (searchQuery?: string, walkInLookup?: boolean) => Promise<void>;
   fetchPacienteById: (id: string) => Promise<Paciente | null>;
   fetchDepartments: () => Promise<void>;
   addPaciente: (data: Omit<Paciente, "id">) => Promise<boolean>;
-  updatePaciente: (id: string, data: Partial<Paciente>) => Promise<boolean>;
+  updatePaciente: (
+    id: string,
+    data: Partial<Paciente> & { enforceChildAgeLimit?: boolean },
+  ) => Promise<boolean>;
   deletePaciente: (id: string) => Promise<boolean>;
 }
 
@@ -105,11 +108,14 @@ export const usePacientesStore = create<PacientesState>()((set, get) => ({
     }
   },
 
-  fetchPacientes: async (searchQuery) => {
+  fetchPacientes: async (searchQuery, walkInLookup) => {
     set({ isLoading: true, error: null });
     try {
       const query = searchQuery !== undefined ? searchQuery : get().search;
-      const apiList = await apiGetPatients({ search: query || undefined });
+      const apiList = await apiGetPatients({
+        search: query || undefined,
+        walk_in_lookup: walkInLookup,
+      });
       set({
         pacientes: apiList.map(mapApiPatient),
         isLoading: false,
@@ -192,6 +198,7 @@ export const usePacientesStore = create<PacientesState>()((set, get) => ({
         job_title: data.cargo ?? data.departamento,
         department_id: depObj?.id,
         is_active: data.estado ? data.estado !== "INACTIVO" : undefined,
+        enforce_child_age_limit: data.enforceChildAgeLimit,
         blood_type: data.grupoSanguineo,
         allergies: data.alergias,
         emergency_contact_name: data.contactoEmergenciaNombre,

@@ -27,7 +27,7 @@ import { NuevaCitaModal } from "./NuevaCitaModal";
 import { EditarCitaModal } from "./EditarCitaModal";
 import { NuevaReferenciaModal } from "./referencias/NuevaReferenciaModal";
 import { CargarReposoModal } from "@/modules/reposos/CargarReposoModal";
-import { apiDownloadAppointmentPrescription, downloadBlobAsFile } from "@/lib/api";
+import { apiDownloadAppointmentMedicalReport, downloadBlobAsFile } from "@/lib/api";
 
 const ESTADOS: Array<CitaEstado | "TODAS"> = [
   "TODAS",
@@ -62,23 +62,22 @@ export function CitasContent() {
   const [downloadingPrescriptionId, setDownloadingPrescriptionId] = useState<string | null>(null);
 
   const canCreateAppointment =
-    role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
-  const canEmitReferral = role === "MEDICO" || role === "ADMIN" || role === "SUPERADMIN";
-  const canScheduleReferral = role === "RECEPCION" || role === "ADMIN" || role === "SUPERADMIN";
-  const canUploadLeave =
-    role === "RECEPCION" || role === "ENFERMERIA" || role === "ADMIN" || role === "SUPERADMIN";
+    role === "RECEPCION" || role === "ADMIN" || role === "SUPERVISOR_AREA" || role === "SUPERADMIN";
+  const canEmitReferral = role === "MEDICO" || role === "ADMIN" || role === "SUPERVISOR_AREA" || role === "SUPERADMIN";
+  const canScheduleReferral = role === "RECEPCION" || role === "ADMIN" || role === "SUPERVISOR_AREA" || role === "SUPERADMIN";
+  const canUploadLeave = role === "SUPERVISOR_AREA";
   const pendingReferencias = useMemo(
     () => referencias.filter((r) => r.estado === "PENDIENTE"),
     [referencias],
   );
 
-  const handleDownloadPrescription = async (cita: Cita) => {
+  const handleDownloadMedicalReport = async (cita: Cita) => {
     try {
       setDownloadingPrescriptionId(cita.id);
-      const blob = await apiDownloadAppointmentPrescription(cita.id);
-      downloadBlobAsFile(blob, `recipe-cita-${cita.id}.pdf`);
+      const blob = await apiDownloadAppointmentMedicalReport(cita.id);
+      downloadBlobAsFile(blob, `informe-medico-${cita.id}.pdf`);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Error al descargar récipe médico");
+      alert(err instanceof Error ? err.message : "Error al descargar el informe médico");
     } finally {
       setDownloadingPrescriptionId(null);
     }
@@ -395,9 +394,9 @@ export function CitasContent() {
                         )}
                         {cita.estado === "COMPLETADA" && (
                           <button
-                            onClick={() => handleDownloadPrescription(cita)}
+                            onClick={() => handleDownloadMedicalReport(cita)}
                             disabled={downloadingPrescriptionId === cita.id}
-                            title="Descargar Récipe / Resumen de Consulta (PDF)"
+                            title="Descargar Informe Médico (PDF)"
                             className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium transition-colors border border-emerald-200 dark:border-emerald-500/20 disabled:opacity-50"
                           >
                             {downloadingPrescriptionId === cita.id ? (
@@ -405,7 +404,7 @@ export function CitasContent() {
                             ) : (
                               <Download className="w-3.5 h-3.5" />
                             )}
-                            Récipe
+                            Informe Médico
                           </button>
                         )}
                         {canUploadLeave && cita.estado === "COMPLETADA" && (

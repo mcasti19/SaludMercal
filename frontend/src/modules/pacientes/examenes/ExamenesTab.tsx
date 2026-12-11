@@ -10,7 +10,7 @@ import { formatFileSize, groupBy } from "./examenes.utils";
 import { NuevoExamenModal } from "./NuevoExamenModal";
 import { ExamenViewerModal } from "./ExamenViewerModal";
 
-const UPLOAD_ROLES: UserRole[] = ["SUPERADMIN", "ADMIN", "MEDICO", "ENFERMERIA", "RECEPCION"];
+const UPLOAD_ROLES: UserRole[] = ["SUPERADMIN", "ADMIN", "SUPERVISOR_AREA", "MEDICO"];
 const DELETE_ROLES: UserRole[] = ["SUPERADMIN", "ADMIN"];
 
 interface ExamenesTabProps {

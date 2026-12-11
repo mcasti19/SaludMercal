@@ -77,7 +77,7 @@ export const DEMO_EMPLEADO_CREDENTIALS = {
 };
 
 // Roles que acceden al portal administrativo
-export const ADMIN_ROLES = ["ADMIN", "RECEPCION", "MEDICO", "ENFERMERIA"] as const;
+export const ADMIN_ROLES = ["ADMIN", "SUPERVISOR_AREA", "ANALISTA", "RECEPCION", "MEDICO"] as const;
 
 // Roles que acceden al portal del empleado
 export const EMPLEADO_ROLES = ["EMPLEADO"] as const;

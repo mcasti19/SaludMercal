@@ -100,8 +100,12 @@ class MedicalReferral extends Model
             return $query->whereRaw('1 = 0');
         }
 
-        if ($user->isAdmin() || $user->isDeveloper() || $user->hasRole(UserRole::Receptionist, UserRole::Nurse)) {
+        if ($user->isSupervisoryOrAdmin() || $user->isDeveloper() || $user->hasRole(UserRole::Receptionist)) {
             return $query;
+        }
+
+        if ($user->hasRole(UserRole::Analyst)) {
+            return $query->whereRaw('1 = 0');
         }
 
         if ($user->hasRole(UserRole::Doctor)) {

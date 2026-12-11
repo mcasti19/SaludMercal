@@ -64,7 +64,7 @@ export function PortalPerfilContent() {
         {/* Columna Izquierda: Tarjeta de Identidad */}
         <div className="lg:col-span-1 space-y-6">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 text-center shadow-sm">
-            <div className="w-24 h-24 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-3xl flex items-center justify-center font-bold text-3xl mx-auto shadow-lg shadow-emerald-500/25 mb-4">
+            <div className="w-24 h-24 bg-linear-to-br from-emerald-500 to-teal-600 text-white rounded-3xl flex items-center justify-center font-bold text-3xl mx-auto shadow-lg shadow-emerald-500/25 mb-4">
               {user?.nombre?.[0]}
               {user?.apellido?.[0]}
             </div>

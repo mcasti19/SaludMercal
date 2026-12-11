@@ -53,6 +53,7 @@ export function mapApiSpecialty(s: ApiCatalogItem): Especialidad {
     nombre: s.name,
     descripcion: s.description ?? undefined,
     requiereReferencia: s.requires_referral ?? s.name !== "Medicina General",
+    requiereCita: s.requires_appointment ?? !["Medicina General", "Pediatría"].includes(s.name),
   };
 }
 

@@ -112,13 +112,13 @@ class UserSeeder extends Seeder
             ]
         );
 
-        // 5. Nurse (enfermeria@mercal.gob.ve / enfermeria)
+        // 5. Area Supervisor (supervisor@mercal.gob.ve / supervisor)
         User::updateOrCreate(
-            ['username' => 'enfermeria'],
+            ['username' => 'supervisor'],
             [
-                'name' => 'Lic. Mariana Gómez',
-                'email' => 'enfermeria@mercal.gob.ve',
-                'role' => UserRole::Nurse,
+                'name' => 'Supervisor de Área',
+                'email' => 'supervisor@mercal.gob.ve',
+                'role' => UserRole::AreaSupervisor,
                 'location_id' => $centralLocationId,
                 'is_active' => true,
                 'must_change_password' => false,
@@ -129,6 +129,27 @@ class UserSeeder extends Seeder
                 'password' => $defaultPassword,
             ]
         );
+
+        // 5b. Analyst (analista@mercal.gob.ve / analista)
+        User::updateOrCreate(
+            ['username' => 'analista'],
+            [
+                'name' => 'Analista de Talento Humano',
+                'email' => 'analista@mercal.gob.ve',
+                'role' => UserRole::Analyst,
+                'location_id' => $centralLocationId,
+                'is_active' => true,
+                'must_change_password' => false,
+                'password_expiration_months' => 3,
+                'session_timeout_minutes' => 30,
+                'password_changed_at' => now(),
+                'password_expires_at' => now()->addMonths(3),
+                'password' => $defaultPassword,
+            ]
+        );
+
+        // Remove deprecated Nurse demo account if previously present
+        User::where('username', 'enfermeria')->delete();
 
         // 6. Regional Staff (Zulia) for multi-sede segregation testing
         $zuliaLocation = \App\Models\Location::where('code', 'MED-ZUL')->first();

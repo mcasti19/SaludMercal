@@ -24,6 +24,7 @@ class SpecialtyRequest extends FormRequest
             'name' => [$required, 'string', 'max:255', Rule::unique('specialties', 'name')->ignore($specialty)],
             'description' => ['nullable', 'string', 'max:1000'],
             'requires_referral' => ['sometimes', 'boolean'],
+            'requires_appointment' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }

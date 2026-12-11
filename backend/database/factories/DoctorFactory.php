@@ -17,10 +17,11 @@ class DoctorFactory extends Factory
         return [
             'location_id' => fn () => \Database\Factories\LocationFactory::defaultId(),
             'specialty_id' => fn () => Specialty::firstOrCreate(
-                ['name' => 'Medicina General'],
+                ['name' => 'Medicina Interna'],
                 [
-                    'description' => 'Atención médica primaria y preventiva.',
+                    'description' => 'Evaluación clínica directa de adultos.',
                     'requires_referral' => false,
+                    'requires_appointment' => true,
                     'is_active' => true,
                 ]
             )->id,

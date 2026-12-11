@@ -62,10 +62,12 @@ class LogicalSecurityAndLifecycleTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('role');
     }
 
-    public function test_admin_cannot_assign_superadmin_or_logical_security(): void
+    public function test_admin_cannot_access_user_management(): void
     {
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin, 'sanctum');
+
+        $this->getJson('/api/v1/users')->assertForbidden();
 
         $this->postJson('/api/v1/users', [
             'name' => 'Nuevo Sec',
@@ -73,7 +75,7 @@ class LogicalSecurityAndLifecycleTest extends TestCase
             'email' => 'sec@mercal.gob.ve',
             'role' => UserRole::LogicalSecurity->value,
             'password' => 'Temporal123*',
-        ])->assertUnprocessable()->assertJsonValidationErrors('role');
+        ])->assertForbidden();
 
         $this->postJson('/api/v1/users', [
             'name' => 'Nuevo Super',
@@ -81,7 +83,7 @@ class LogicalSecurityAndLifecycleTest extends TestCase
             'email' => 'super@mercal.gob.ve',
             'role' => UserRole::SuperAdmin->value,
             'password' => 'Temporal123*',
-        ])->assertUnprocessable()->assertJsonValidationErrors('role');
+        ])->assertForbidden();
     }
 
     public function test_logical_security_cannot_access_clinical_data(): void

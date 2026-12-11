@@ -21,7 +21,7 @@ class Appointment extends Model
 
     protected $fillable = [
         'code', 'patient_id', 'beneficiary_id', 'doctor_id', 'specialty_id', 'location_id', 'scheduled_date',
-        'start_time', 'end_time', 'status', 'reason', 'notes', 'cancellation_reason',
+        'start_time', 'end_time', 'status', 'visit_mode', 'reason', 'notes', 'cancellation_reason',
         'is_courtesy', 'courtesy_guest_name', 'courtesy_guest_national_id', 'courtesy_relationship', 'courtesy_notes',
         'created_by', 'cancelled_by', 'confirmed_at', 'started_at', 'completed_at', 'cancelled_at',
     ];
@@ -98,8 +98,12 @@ class Appointment extends Model
             return $query->whereRaw('1 = 0');
         }
 
-        if ($user->isAdmin() || $user->isDeveloper() || $user->hasRole(UserRole::Receptionist, UserRole::Nurse)) {
+        if ($user->isSupervisoryOrAdmin() || $user->isDeveloper() || $user->hasRole(UserRole::Receptionist)) {
             return $query;
+        }
+
+        if ($user->hasRole(UserRole::Analyst)) {
+            return $query->whereRaw('1 = 0');
         }
 
         if ($user->hasRole(UserRole::Doctor)) {

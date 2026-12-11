@@ -12,39 +12,30 @@ class MedicalLeavePolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasClinicalAccess(); // results are always narrowed with MedicalLeave::visibleTo()
+        return $user->hasClinicalAccess()
+            && ! $user->hasRole(UserRole::Analyst, UserRole::Receptionist);
     }
 
     public function view(User $user, MedicalLeave $leave): bool
     {
-        if (! $user->hasClinicalAccess()) {
+        if (! $this->viewAny($user)) {
             return false;
         }
 
         return MedicalLeave::query()->visibleTo($user)->whereKey($leave->getKey())->exists();
     }
 
+    /** Only AreaSupervisor (internal scanned leaves) and Employee (external portal leaves) upload medical leaves. */
     public function create(User $user): bool
     {
-        return $user->hasClinicalAccess() && ! $user->isDeveloper();
+        return $user->hasRole(UserRole::AreaSupervisor, UserRole::Employee);
     }
 
+    /** AreaSupervisor is the sole role authorized to approve or reject medical leaves. */
     public function review(User $user, MedicalLeave $leave): bool
     {
-        if ($user->hasNationalScope()) {
-            return true;
-        }
-
-        if (! $user->canAccessLocation($leave->location_id)) {
-            return false;
-        }
-
-        if ($user->hasRole(UserRole::Admin, UserRole::Receptionist)) {
-            return true;
-        }
-
-        return $user->hasRole(UserRole::Doctor)
-            && MedicalLeave::query()->visibleTo($user)->whereKey($leave->getKey())->exists();
+        return $user->hasRole(UserRole::AreaSupervisor)
+            && $user->canAccessLocation($leave->location_id);
     }
 
     public function delete(User $user, MedicalLeave $leave): bool

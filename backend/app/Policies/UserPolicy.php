@@ -17,21 +17,12 @@ class UserPolicy
             return false;
         }
 
-        // The developer account is only visible to logical security (which can enable/disable it).
-        if ($target->isDeveloper()) {
-            return $user->isLogicalSecurity();
-        }
-
-        // Only the SuperAdmin can view their own SuperAdmin account; nobody else can view SuperAdmins.
+        // SuperAdmin accounts are never exposed in user listings or details.
         if ($target->isSuperAdmin()) {
-            return $user->is($target);
+            return false;
         }
 
-        if ($user->hasNationalUserScope()) {
-            return true;
-        }
-
-        return $user->canAccessLocation($target->location_id);
+        return true;
     }
 
     public function create(User $user): bool
@@ -45,36 +36,18 @@ class UserPolicy
             return false;
         }
 
-        // Only logical security may touch the developer account (activation only, see UserController).
-        if ($target->isDeveloper()) {
-            return $user->isLogicalSecurity();
-        }
-
-        // Only SuperAdmin can modify SuperAdmin accounts, and only their own account
-        if ($target->isSuperAdmin() && ! $user->is($target)) {
+        // Anti-escalation: SuperAdmin accounts cannot be modified from user management.
+        if ($target->isSuperAdmin()) {
             return false;
         }
 
-        // Only SuperAdmin or LogicalSecurity can modify LogicalSecurity accounts
-        if ($target->isLogicalSecurity() && ! ($user->isSuperAdmin() || $user->isLogicalSecurity())) {
-            return false;
-        }
-
-        if ($user->hasNationalUserScope()) {
-            return true;
-        }
-
-        return $user->canAccessLocation($target->location_id);
+        return true;
     }
 
-    /** Administrators cannot delete their own account or SuperAdmin accounts. */
+    /** Logical security manages deletions, never allowing self-delete or SuperAdmin/Developer removal. */
     public function delete(User $user, User $target): bool
     {
-        if ($user->is($target)) {
-            return false;
-        }
-
-        if (! $user->canManageUsers()) {
+        if (! $user->canManageUsers() || $user->is($target)) {
             return false;
         }
 
@@ -82,15 +55,7 @@ class UserPolicy
             return false;
         }
 
-        if ($target->isLogicalSecurity() && ! $user->isSuperAdmin()) {
-            return false;
-        }
-
-        if ($user->hasNationalUserScope()) {
-            return true;
-        }
-
-        return $user->canAccessLocation($target->location_id);
+        return true;
     }
 
     public function resetPassword(User $user, User $target): bool

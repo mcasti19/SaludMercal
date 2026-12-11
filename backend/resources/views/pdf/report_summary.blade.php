@@ -228,8 +228,8 @@
         </tbody>
     </table>
 
-    <!-- Leaves Summary -->
-    <div class="section-header">4. Ausentismo y Reposos por Departamento</div>
+    <!-- Leaves Summary by Area -->
+    <div class="section-header">4. Ausentismo y Reposos por Área / Departamento</div>
     <table class="data-table">
         <thead>
             <tr>
@@ -248,6 +248,31 @@
             @empty
             <tr>
                 <td colspan="3" style="text-align: center; color: #94a3b8;">Sin reposos convalidados en el período</td>
+            </tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <!-- Leaves Summary by Specialty -->
+    <div class="section-header">5. Reposos por Especialidad Médica</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Especialidad</th>
+                <th style="text-align: right;">Reposos Aprobados</th>
+                <th style="text-align: right;">Días de Ausentismo</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse($leavesBySpecialty as $esp)
+            <tr>
+                <td>{{ $esp->name }}</td>
+                <td style="text-align: right;">{{ $esp->total_leaves }}</td>
+                <td style="text-align: right;">{{ $esp->total_days }} días</td>
+            </tr>
+            @empty
+            <tr>
+                <td colspan="3" style="text-align: center; color: #94a3b8;">Sin reposos por especialidad en el período</td>
             </tr>
             @endforelse
         </tbody>

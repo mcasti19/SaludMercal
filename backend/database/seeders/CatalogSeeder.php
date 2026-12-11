@@ -28,11 +28,13 @@ class CatalogSeeder extends Seeder
         ];
 
         foreach ($specialties as $name => $description) {
+            $isWalkIn = in_array($name, ['Medicina General', 'Pediatría'], true);
             Specialty::updateOrCreate(
                 ['name' => $name],
                 [
                     'description' => $description,
-                    'requires_referral' => $name !== 'Medicina General',
+                    'requires_referral' => ! $isWalkIn,
+                    'requires_appointment' => ! $isWalkIn,
                     'is_active' => true,
                 ]
             );

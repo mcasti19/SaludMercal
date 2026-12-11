@@ -2,7 +2,7 @@
 
 import { CitaEstadoBadge } from "@/components/shared/CitaEstadoBadge";
 import {
-  apiDownloadAppointmentPrescription,
+  apiDownloadAppointmentMedicalReport,
   downloadBlobAsFile,
 } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
@@ -39,11 +39,11 @@ export function PortalCitasContent() {
   const handleDownloadPrescription = async (cita: Cita) => {
     try {
       setDownloadingPrescriptionId(cita.id);
-      const blob = await apiDownloadAppointmentPrescription(cita.id);
-      downloadBlobAsFile(blob, `recipe-cita-${cita.id}.pdf`);
+      const blob = await apiDownloadAppointmentMedicalReport(cita.id);
+      downloadBlobAsFile(blob, `informe-medico-${cita.id}.pdf`);
     } catch (err) {
       alert(
-        err instanceof Error ? err.message : "Error al descargar récipe médico",
+        err instanceof Error ? err.message : "Error al descargar el informe médico",
       );
     } finally {
       setDownloadingPrescriptionId(null);
@@ -225,7 +225,7 @@ export function PortalCitasContent() {
                       ) : (
                         <Download className="w-3.5 h-3.5" />
                       )}
-                      Descargar Récipe / Indicaciones (PDF)
+                      Descargar Informe Médico (PDF)
                     </button>
                   </div>
                 )}

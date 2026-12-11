@@ -11,7 +11,7 @@ class MedicalReferralPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasClinicalAccess() || $user->hasRole(UserRole::Employee);
+        return $user->hasClinicalAccess() && ! $user->hasRole(UserRole::Analyst);
     }
 
     public function view(User $user, MedicalReferral $referral): bool
@@ -19,14 +19,14 @@ class MedicalReferralPolicy
         return MedicalReferral::query()->visibleTo($user)->whereKey($referral->getKey())->exists();
     }
 
-    /** Only General Medicine doctors (or Admins on their behalf) may emit referrals. */
+    /** Only General Medicine doctors (or Admins/AreaSupervisors on their behalf) may emit referrals. */
     public function create(User $user): bool
     {
         if (! $user->hasClinicalAccess()) {
             return false;
         }
 
-        if ($user->isAdmin()) {
+        if ($user->isSupervisoryOrAdmin()) {
             return true;
         }
 
@@ -49,7 +49,7 @@ class MedicalReferralPolicy
             return true;
         }
 
-        if ($user->hasRole(UserRole::Admin, UserRole::Receptionist) && $user->canAccessLocation($referral->location_id)) {
+        if ($user->hasRole(UserRole::Admin, UserRole::AreaSupervisor, UserRole::Receptionist) && $user->canAccessLocation($referral->location_id)) {
             return true;
         }
 

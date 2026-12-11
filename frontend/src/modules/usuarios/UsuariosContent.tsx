@@ -38,6 +38,14 @@ const ROLE_BADGES: Record<string, { label: string; color: string }> = {
     label: "Admin de Sede",
     color: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
   },
+  area_supervisor: {
+    label: "Supervisor de Área",
+    color: "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20",
+  },
+  analyst: {
+    label: "Analista",
+    color: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20",
+  },
   receptionist: {
     label: "Recepción",
     color:
@@ -46,10 +54,6 @@ const ROLE_BADGES: Record<string, { label: string; color: string }> = {
   doctor: {
     label: "Médico",
     color: "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20",
-  },
-  nurse: {
-    label: "Enfermería",
-    color: "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/20",
   },
   employee: {
     label: "Empleado",
@@ -62,6 +66,7 @@ export function UsuariosContent() {
   const currentUser = useAuthStore((s) => s.user);
   const isSuperAdmin = currentUser?.role === "SUPERADMIN";
   const isLogicalSecurity = currentUser?.role === "SEGURIDAD_LOGICA";
+  const isAreaSupervisor = currentUser?.role === "SUPERVISOR_AREA";
   const hasNationalScope = isSuperAdmin || isLogicalSecurity;
 
   const {
@@ -340,9 +345,10 @@ export function UsuariosContent() {
             )}
             <option value="logical_security">Seguridad Lógica (OTIC)</option>
             <option value="admin">Administrador de Sede</option>
+            <option value="area_supervisor">Supervisor de Área</option>
+            <option value="analyst">Analista</option>
             <option value="receptionist">Recepción</option>
             <option value="doctor">Médico</option>
-            <option value="nurse">Enfermería</option>
             <option value="employee">Empleado</option>
           </select>
 
@@ -527,20 +533,22 @@ export function UsuariosContent() {
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
-                          <button
-                            onClick={() => handleDeleteUser(u)}
-                            disabled={
-                              isUserSelf || (isTargetSuper && !isSuperAdmin)
-                            }
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                            title={
-                              isUserSelf
-                                ? "No puede eliminar su propia cuenta"
-                                : "Eliminar Usuario"
-                            }
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {!isAreaSupervisor && (
+                            <button
+                              onClick={() => handleDeleteUser(u)}
+                              disabled={
+                                isUserSelf || (isTargetSuper && !isSuperAdmin)
+                              }
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                              title={
+                                isUserSelf
+                                  ? "No puede eliminar su propia cuenta"
+                                  : "Eliminar Usuario"
+                              }
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

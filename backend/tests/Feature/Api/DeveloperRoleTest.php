@@ -66,7 +66,7 @@ class DeveloperRoleTest extends TestCase
         $this->putJson("/api/v1/patients/{$patient->id}", ['first_name' => 'X'])->assertForbidden();
         $this->deleteJson("/api/v1/patients/{$patient->id}")->assertForbidden();
         $this->postJson('/api/v1/users', [])->assertForbidden();
-        $this->deleteJson('/api/v1/locations/1')->assertForbidden();
+        $this->deleteJson("/api/v1/locations/{$patient->location_id}")->assertForbidden();
     }
 
     public function test_emergency_access_is_audited_per_request(): void
@@ -99,8 +99,7 @@ class DeveloperRoleTest extends TestCase
 
         foreach ([UserRole::SuperAdmin, UserRole::Admin] as $role) {
             Sanctum::actingAs(User::factory()->role($role)->create(), [$role->value]);
-            $ids = collect($this->getJson('/api/v1/users?per_page=100')->assertOk()->json('data'))->pluck('id');
-            $this->assertFalse($ids->contains($dev->id), "{$role->value} must not see the developer");
+            $this->getJson('/api/v1/users?per_page=100')->assertForbidden();
             $this->getJson("/api/v1/users/{$dev->id}")->assertForbidden();
             $this->deleteJson("/api/v1/users/{$dev->id}")->assertForbidden();
         }
@@ -119,7 +118,7 @@ class DeveloperRoleTest extends TestCase
 
     public function test_developer_role_cannot_be_assigned_through_the_api(): void
     {
-        Sanctum::actingAs(User::factory()->role(UserRole::SuperAdmin)->create(), ['super_admin']);
+        Sanctum::actingAs(User::factory()->role(UserRole::LogicalSecurity)->create(), ['logical_security']);
 
         $this->postJson('/api/v1/users', ['name' => 'X', 'username' => 'x.dev', 'email' => 'x@mercal.gob.ve', 'role' => 'developer', 'password' => 'Password123*'])
             ->assertUnprocessable()->assertJsonValidationErrors('role');

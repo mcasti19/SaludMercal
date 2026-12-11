@@ -13,7 +13,7 @@ class AuditLogPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->isAdmin() || $user->isLogicalSecurity() || $user->isDeveloper();
+        return $user->isSupervisoryOrAdmin() || $user->isLogicalSecurity() || $user->isDeveloper();
     }
 
     public function view(User $user, AuditLog $log): bool

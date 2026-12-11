@@ -107,6 +107,17 @@ class Doctor extends Model
         return $isGeneral($this->specialty) || $this->specialties->contains($isGeneral);
     }
 
+    public function holdsWalkInSpecialty(): bool
+    {
+        $this->loadMissing(['specialty', 'specialties']);
+
+        if ($this->specialty && ! $this->specialty->requires_appointment) {
+            return true;
+        }
+
+        return $this->specialties->contains(fn (Specialty $s): bool => ! $s->requires_appointment);
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);

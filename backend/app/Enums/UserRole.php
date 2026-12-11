@@ -8,9 +8,10 @@ enum UserRole: string
     case LogicalSecurity = 'logical_security';
     case Developer = 'developer';
     case Admin = 'admin';
+    case AreaSupervisor = 'area_supervisor';
+    case Analyst = 'analyst';
     case Receptionist = 'receptionist';
     case Doctor = 'doctor';
-    case Nurse = 'nurse';
     case Employee = 'employee';
 
     /**
@@ -31,13 +32,13 @@ enum UserRole: string
     /** Roles that manage user accounts and system access. */
     public function canManageUsers(): bool
     {
-        return in_array($this, [self::SuperAdmin, self::LogicalSecurity, self::Admin], true);
+        return $this === self::LogicalSecurity;
     }
 
     /** Roles that have national (all-sedes) scope for user management. */
     public function hasNationalUserScope(): bool
     {
-        return in_array($this, [self::SuperAdmin, self::LogicalSecurity], true);
+        return $this === self::LogicalSecurity;
     }
 
     /** Roles that are strictly limited to technical IAM security (no clinical data access). */

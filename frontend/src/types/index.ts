@@ -9,9 +9,10 @@ export type UserRole =
   | "SEGURIDAD_LOGICA"
   | "DESARROLLADOR"
   | "ADMIN"
+  | "SUPERVISOR_AREA"
+  | "ANALISTA"
   | "RECEPCION"
   | "MEDICO"
-  | "ENFERMERIA"
   | "EMPLEADO";
 
 export interface SystemUser {
@@ -165,6 +166,7 @@ export interface Especialidad {
   nombre: string;
   descripcion?: string;
   requiereReferencia?: boolean;
+  requiereCita?: boolean;
 }
 
 // Medico
@@ -222,6 +224,7 @@ export interface Cita {
   fecha: string; // ISO date string  YYYY-MM-DD
   hora: string; // HH:mm
   estado: CitaEstado;
+  modalidad?: "scheduled" | "walk_in";
   motivo: string;
   notas?: string;
   referralId?: string;

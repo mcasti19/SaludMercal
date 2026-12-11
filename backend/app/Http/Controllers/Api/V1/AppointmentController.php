@@ -106,21 +106,21 @@ class AppointmentController extends Controller
         return new AppointmentResource($appointment->load([...self::RELATIONS, 'statusHistory']));
     }
 
-    public function prescription(Appointment $appointment): Response
+    public function medicalReport(Appointment $appointment): Response
     {
         $this->authorize('view', $appointment);
-        abort_unless($appointment->status === AppointmentStatus::Completed, 422, 'El récipe/resumen de consulta solo se encuentra disponible para citas completadas.');
+        abort_unless($appointment->status === AppointmentStatus::Completed, 422, 'El informe médico solo se encuentra disponible para consultas completadas.');
 
-        $appointment->load(['patient.department', 'doctor.specialty']);
+        $appointment->load(['patient.department', 'beneficiary', 'doctor.specialty', 'specialty']);
 
-        $pdf = Pdf::loadView('pdf.appointment_prescription', [
+        $pdf = Pdf::loadView('pdf.medical_report', [
             'appointment' => $appointment,
             'patient' => $appointment->patient,
             'doctor' => $appointment->doctor,
             'generatedAt' => now(),
         ]);
 
-        $filename = "recipe_consulta_{$appointment->id}.pdf";
+        $filename = "informe_medico_{$appointment->id}.pdf";
 
         return response($pdf->output(), 200, [
             'Content-Type' => 'application/pdf',

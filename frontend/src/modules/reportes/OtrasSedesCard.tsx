@@ -5,18 +5,31 @@ import { Building2 } from "lucide-react";
 import { apiGetReportSummary, type ApiReportSummary } from "@/lib/api";
 
 /** "Citas atendidas de otras sedes": completed appointments held here for patients of another sede. */
-export function OtrasSedesCard({ from, to }: { from?: string; to?: string }) {
-  const [data, setData] = useState<ApiReportSummary["appointments"]["from_other_sedes"] | null>(null);
+export function OtrasSedesCard({
+  from,
+  to,
+  data: preloadedData,
+}: {
+  from?: string;
+  to?: string;
+  data?: ApiReportSummary["appointments"]["from_other_sedes"] | null;
+}) {
+  const [fetchedData, setFetchedData] = useState<
+    ApiReportSummary["appointments"]["from_other_sedes"] | null
+  >(null);
 
   useEffect(() => {
+    if (preloadedData !== undefined) return;
     let cancelled = false;
     apiGetReportSummary({ date_from: from, date_to: to })
-      .then((s) => !cancelled && setData(s.appointments.from_other_sedes))
-      .catch(() => !cancelled && setData(null));
+      .then((s) => !cancelled && setFetchedData(s.appointments.from_other_sedes))
+      .catch(() => !cancelled && setFetchedData(null));
     return () => {
       cancelled = true;
     };
-  }, [from, to]);
+  }, [from, to, preloadedData]);
+
+  const data = preloadedData !== undefined ? preloadedData : fetchedData;
 
   if (!data) return null;
 

@@ -23,12 +23,13 @@ describe("Auth Store & Redirection (src/modules/auth/auth.store.ts)", () => {
   });
 
   describe("getRedirectPath", () => {
-    it("redirects administrative roles to dashboard ('/') and doctors to '/citas'", () => {
+    it("redirects administrative roles to dashboard ('/'), reception/doctors to '/citas', and analysts to '/pacientes'", () => {
       expect(getRedirectPath("SUPERADMIN")).toBe("/");
       expect(getRedirectPath("ADMIN")).toBe("/");
-      expect(getRedirectPath("RECEPCION")).toBe("/");
+      expect(getRedirectPath("SUPERVISOR_AREA")).toBe("/");
+      expect(getRedirectPath("RECEPCION")).toBe("/citas");
       expect(getRedirectPath("MEDICO")).toBe("/citas");
-      expect(getRedirectPath("ENFERMERIA")).toBe("/");
+      expect(getRedirectPath("ANALISTA")).toBe("/pacientes");
     });
 
     it("redirects Seguridad Lógica strictly to user management ('/usuarios')", () => {

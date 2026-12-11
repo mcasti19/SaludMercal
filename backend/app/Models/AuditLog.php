@@ -41,7 +41,7 @@ class AuditLog extends Model
                 : $query->whereIn('auditable_type', [User::class, EmergencyAccess::class]);
         }
 
-        if ($user->isAdmin()) {
+        if ($user->isSupervisoryOrAdmin()) {
             return $query->whereIn('location_id', $user->accessibleLocationIds() ?? []);
         }
 

@@ -21,6 +21,7 @@ return new class extends Migration
             $table->time('start_time');
             $table->time('end_time');
             $table->string('status', 20)->default('pending');
+            $table->string('visit_mode', 20)->default('scheduled');
             $table->string('reason', 500);
             $table->text('notes')->nullable();
             // Atención de cortesía: persona no beneficiaria directa del empleado titular.

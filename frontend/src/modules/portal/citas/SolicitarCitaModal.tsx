@@ -107,6 +107,14 @@ export function SolicitarCitaModal({ open, onClose }: Props) {
         };
       }
 
+      if (spec.requiereCita === false) {
+        return {
+          allowed: false,
+          mode: "walk_in" as const,
+          matchedReferral: undefined,
+        };
+      }
+
       if (!spec.requiereReferencia) {
         return {
           allowed: true,
@@ -467,11 +475,13 @@ export function SolicitarCitaModal({ open, onClose }: Props) {
                   {especialidades.map((e) => {
                     const elig = getSpecialtyEligibility(e.id);
                     const suffix =
-                      elig.mode === "referral"
-                        ? " (Con referencia)"
-                        : elig.mode === "blocked"
-                          ? " (Requiere referencia)"
-                          : "";
+                      elig.mode === "walk_in"
+                        ? " (Sin cita · Orden de llegada)"
+                        : elig.mode === "referral"
+                          ? " (Con referencia)"
+                          : elig.mode === "blocked"
+                            ? " (Requiere referencia)"
+                            : "";
                     return (
                       <option key={e.id} value={e.id}>
                         {e.nombre}
@@ -487,7 +497,7 @@ export function SolicitarCitaModal({ open, onClose }: Props) {
                 <select
                   {...register("medicoId")}
                   className={inputCls}
-                  disabled={!selectedEspecialidad || isSubmittingForm}
+                  disabled={!selectedEspecialidad || selectedEligibility.mode === "walk_in" || isSubmittingForm}
                 >
                   <option value="">Seleccione un médico...</option>
                   {medicosDisponibles.map((m) => (
@@ -502,6 +512,20 @@ export function SolicitarCitaModal({ open, onClose }: Props) {
                 )}
               </div>
             </div>
+
+            {selectedEspecialidad && selectedEligibility.mode === "walk_in" && (
+              <div className="p-3.5 rounded-xl bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/30 text-sky-800 dark:text-sky-300 text-xs flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-semibold">
+                    Atención por orden de llegada (sin cita previa)
+                  </p>
+                  <p className="leading-relaxed opacity-90">
+                    Para Medicina General y Pediatría no necesitas solicitar cita previa. Acude directamente al servicio médico de tu sede y el médico registrará tu asistencia.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {selectedEspecialidad && selectedEligibility.mode === "blocked" && (
               <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs flex items-start gap-2.5">

@@ -13,17 +13,21 @@ class AppointmentPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasClinicalAccess(); // results are always narrowed with Appointment::visibleTo()
+        return $user->hasClinicalAccess() && ! $user->hasRole(UserRole::Analyst);
     }
 
     public function view(User $user, Appointment $appointment): bool
     {
+        if ($user->hasRole(UserRole::Analyst)) {
+            return false;
+        }
+
         return Appointment::query()->visibleTo($user)->whereKey($appointment->getKey())->exists();
     }
 
     public function create(User $user): bool
     {
-        return $user->hasRole(UserRole::SuperAdmin, UserRole::Admin, UserRole::Receptionist, UserRole::Employee);
+        return $user->hasRole(UserRole::SuperAdmin, UserRole::Admin, UserRole::AreaSupervisor, UserRole::Receptionist, UserRole::Employee);
     }
 
     public function reschedule(User $user, Appointment $appointment): bool
@@ -32,7 +36,7 @@ class AppointmentPolicy
             return true;
         }
 
-        return $user->hasRole(UserRole::Admin, UserRole::Receptionist)
+        return $user->hasRole(UserRole::Admin, UserRole::AreaSupervisor, UserRole::Receptionist)
             && $user->canAccessLocation($appointment->location_id);
     }
 
@@ -46,13 +50,23 @@ class AppointmentPolicy
         }
 
         return match ($user->role) {
-            UserRole::SuperAdmin, UserRole::Admin, UserRole::Receptionist => true,
-            UserRole::Nurse => in_array($target, [AppointmentStatus::Confirmed, AppointmentStatus::InProgress], true),
+            UserRole::SuperAdmin, UserRole::Admin, UserRole::AreaSupervisor, UserRole::Receptionist => true,
             UserRole::Doctor => $this->isAssignedDoctor($user, $appointment)
                 && in_array($target, [AppointmentStatus::InProgress, AppointmentStatus::Completed, AppointmentStatus::NoShow], true),
             UserRole::Employee => $target === AppointmentStatus::Cancelled && $this->isOwner($user, $appointment),
-            UserRole::LogicalSecurity, UserRole::Developer => false,
+            UserRole::Analyst, UserRole::LogicalSecurity, UserRole::Developer => false,
         };
+    }
+
+    public function recordWalkIn(User $user): bool
+    {
+        if (! $user->hasRole(UserRole::Doctor)) {
+            return false;
+        }
+
+        $doctor = $user->doctor()->with(['specialty', 'specialties'])->first();
+
+        return $doctor !== null && $doctor->holdsWalkInSpecialty();
     }
 
     public function delete(User $user, Appointment $appointment): bool

@@ -74,12 +74,12 @@ class Phase1HardeningTest extends TestCase
 
         $this->getJson('/api/v1/patients')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson("/api/v1/patients/{$patient->id}")->assertNotFound();
-        $this->getJson('/api/v1/users')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/users')->assertForbidden();
     }
 
     public function test_territorial_staff_users_require_a_sede(): void
     {
-        $this->staff(UserRole::SuperAdmin, null);
+        $this->staff(UserRole::LogicalSecurity, null);
 
         $payload = ['name' => 'Rec', 'username' => 'rec.test', 'email' => 'rec@mercal.gob.ve', 'role' => 'receptionist', 'password' => 'Password123*'];
 

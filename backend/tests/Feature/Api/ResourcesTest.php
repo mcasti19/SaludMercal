@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\AuditLog;
 use App\Models\Department;
 use App\Models\Doctor;
+use App\Models\Location;
 use App\Models\MedicalLeave;
 use App\Models\Patient;
 use App\Models\Specialty;
@@ -72,24 +73,27 @@ class ResourcesTest extends TestCase
         $this->deleteJson("/api/v1/specialties/{$specialty->id}")->assertStatus(409);
     }
 
-    public function test_only_admin_manages_users_and_deactivation_revokes_tokens(): void
+    public function test_only_logical_security_manages_users_and_deactivation_revokes_tokens(): void
     {
         $this->actingAsRole(UserRole::Receptionist);
         $this->getJson('/api/v1/users')->assertForbidden();
 
-        $admin = $this->actingAsRole(UserRole::Admin);
-        $target = User::factory()->create(['location_id' => $admin->location_id]);
+        $this->actingAsRole(UserRole::Admin);
+        $this->getJson('/api/v1/users')->assertForbidden();
+
+        $security = $this->actingAsRole(UserRole::LogicalSecurity);
+        $target = User::factory()->create(['location_id' => $security->location_id]);
         $target->createToken('spa-token');
 
         $this->patchJson("/api/v1/users/{$target->id}", ['is_active' => false])->assertOk();
         $this->assertSame(0, $target->tokens()->count());
 
-        $this->deleteJson("/api/v1/users/{$admin->id}")->assertForbidden();
+        $this->deleteJson("/api/v1/users/{$security->id}")->assertForbidden();
     }
 
     public function test_user_resource_never_exposes_password(): void
     {
-        $this->actingAsRole(UserRole::Admin);
+        $this->actingAsRole(UserRole::LogicalSecurity);
 
         $response = $this->getJson('/api/v1/users')->assertOk();
 
@@ -98,11 +102,12 @@ class ResourcesTest extends TestCase
 
     public function test_changes_are_audited_without_secrets(): void
     {
-        $this->actingAsRole(UserRole::Admin);
+        $this->actingAsRole(UserRole::LogicalSecurity);
+        $sede = Location::factory()->create();
 
         $this->postJson('/api/v1/users', [
             'name' => 'New User', 'username' => 'newuser', 'email' => 'new@mercal.gob.ve',
-            'role' => 'nurse', 'password' => 'Password123*',
+            'role' => 'analyst', 'location_id' => $sede->id, 'password' => 'Password123*',
         ])->assertCreated();
 
         $log = AuditLog::where('auditable_type', User::class)->where('event', 'created')->latest('id')->first();
@@ -132,14 +137,11 @@ class ResourcesTest extends TestCase
         // Employees cannot review their own request.
         $this->postJson("/api/v1/medical-leaves/{$id}/review", ['status' => 'approved'])->assertForbidden();
 
-        // Treating doctor can review the leave for a patient they attended.
+        // Doctors cannot approve/reject leaves; AreaSupervisor is the sole approver.
         $doctorUser = $this->actingAsRole(UserRole::Doctor);
-        $doctor = Doctor::factory()->create(['user_id' => $doctorUser->id]);
-        \App\Models\Appointment::factory()->create([
-            'patient_id' => $patient->id,
-            'doctor_id' => $doctor->id,
-            'specialty_id' => $doctor->specialty_id,
-        ]);
+        $this->postJson("/api/v1/medical-leaves/{$id}/review", ['status' => 'approved'])->assertForbidden();
+
+        $this->actingAsRole(UserRole::AreaSupervisor, $employee->location);
         $this->postJson("/api/v1/medical-leaves/{$id}/review", ['status' => 'approved', 'review_notes' => 'OK'])
             ->assertOk()->assertJsonPath('data.status', 'approved');
         $this->postJson("/api/v1/medical-leaves/{$id}/review", ['status' => 'rejected'])->assertStatus(409);
@@ -176,7 +178,7 @@ class ResourcesTest extends TestCase
 
     public function test_patient_show_returns_appointments_and_medical_leaves_history(): void
     {
-        $this->actingAsRole(UserRole::Receptionist);
+        $this->actingAsRole(UserRole::AreaSupervisor);
         $patient = Patient::factory()->create();
 
         $response = $this->getJson("/api/v1/patients/{$patient->id}");
