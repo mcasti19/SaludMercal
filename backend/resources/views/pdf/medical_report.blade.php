@@ -141,7 +141,8 @@
             </td>
             <td style="width: 58%; vertical-align: middle;">
                 <div class="institution-title">MERCADOS DE ALIMENTOS, C.A. (MERCAL)</div>
-                <div class="department-subtitle">SERVICIO MEDICO MERCAL C.A. · COORDINACIÓN DE SALUD LABORAL</div>
+                <div class="department-subtitle">SERVICIO MEDICO MERCAL</div>
+                <div class="department-subtitle">COORDINACIÓN DE SALUD LABORAL</div>
             </td>
             <td style="width: 30%; vertical-align: middle;">
                 <div class="doc-meta">
@@ -239,7 +240,7 @@
 
     <div class="hash-code">
         CÓDIGO DE VERIFICACIÓN: IM-{{ strtoupper(substr(sha1($appointment->id . $appointment->scheduled_date . config('app.key')), 0, 16)) }}<br>
-        Informe médico oficial expedido por SERVICIO MEDICO MERCAL C.A. Generado electrónicamente el {{ $generatedAt->format('d/m/Y H:i') }}.
+        Informe médico oficial expedido por SERVICIO MEDICO MERCAL Generado electrónicamente el {{ $generatedAt->format('d/m/Y H:i') }}.
     </div>
 
     <div class="footer">

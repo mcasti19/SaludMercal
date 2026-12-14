@@ -9,7 +9,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "SERVICIO MEDICO MERCAL C.A. — Sistema de Gestión de Citas Médicas",
+  title: "SERVICIO MEDICO MERCAL — Sistema de Gestión de Citas Médicas",
   description:
     "Sistema integral de gestión de citas médicas para los trabajadores y beneficiarios del servicio de salud en Mercal C.A.",
   keywords: ["Mercal", "salud", "citas médicas", "gestión médica", "Venezuela"],
@@ -28,9 +28,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="es" className={`${inter.variable} h-full`} suppressHydrationWarning>
+    <html
+      lang="es"
+      className={`${inter.variable} h-full`}
+      suppressHydrationWarning
+    >
       <body className="min-h-full bg-background text-foreground antialiased">
-        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          enableSystem={false}
+        >
           <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
         </ThemeProvider>
       </body>

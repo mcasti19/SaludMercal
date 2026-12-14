@@ -27,7 +27,7 @@ export function PortalHeader() {
         <MercalLogo size={28} className="md:hidden" />
         <div className="hidden md:flex items-center px-3 py-1.5 bg-sky-50 dark:bg-slate-800 rounded-lg text-slate-700 dark:text-slate-300 text-sm border border-sky-100 dark:border-slate-700">
           <span className="font-semibold text-xs">
-            SERVICIO MEDICO MERCAL C.A. · Portal del Empleado
+            SERVICIO MEDICO MERCAL · Portal del Empleado
           </span>
         </div>
       </div>

@@ -279,7 +279,7 @@
     </table>
 
     <div class="footer">
-        Mercados de Alimentos C.A. (MERCAL) · SERVICIO MEDICO MERCAL C.A. · Reporte Confidencial de Gestión.
+        Mercados de Alimentos C.A. (MERCAL) · SERVICIO MEDICO MERCAL · Reporte Confidencial de Gestión.
     </div>
 </body>
 </html>

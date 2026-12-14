@@ -454,7 +454,7 @@ class ReportController extends Controller
             ->get();
 
         $summaryRows = [
-            ['SERVICIO MEDICO MERCAL C.A. - ESTADÍSTICAS DE GESTIÓN'],
+            ['SERVICIO MEDICO MERCAL - ESTADÍSTICAS DE GESTIÓN'],
             ['Período', "{$from} al {$to}", 'Generado', now()->toDateTimeString()],
             [],
             ['Indicador', 'Valor'],
