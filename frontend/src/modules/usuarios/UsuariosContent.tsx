@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/shared/PageTitle";
 import { ApiUser, CreateUserData, UpdateUserData } from "@/lib/api";
 import { useAuthStore } from "@/modules/auth/auth.store";
 import {
@@ -224,20 +225,16 @@ export function UsuariosContent() {
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-slate-900 dark:text-white text-2xl font-bold tracking-tight">
-              Gestión de Usuarios y Accesos
-            </h1>
+        <PageTitle
+          icon={ShieldCheck}
+          title="Gestión de Usuarios y Accesos"
+          badge={
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
               Seguridad Lógica / OTIC
             </span>
-          </div>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-            Administración centralizada de identidades, roles, políticas de
-            expiración y tokens para Sede Central y las 24 sedes regionales.
-          </p>
-        </div>
+          }
+          subtitle="Administración centralizada de identidades, roles, políticas de expiración y tokens para Sede Central y las 24 sedes regionales."
+        />
 
         <div className="flex items-center gap-2">
           <button

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/shared/PageTitle";
 import { CitaEstadoBadge } from "@/components/shared/CitaEstadoBadge";
 import {
   apiDownloadAppointmentMedicalReport,
@@ -21,6 +22,7 @@ import {
   User,
   Users,
   XCircle,
+  CalendarClock,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SolicitarCitaModal } from "./SolicitarCitaModal";
@@ -79,14 +81,12 @@ export function PortalCitasContent() {
     <div className="p-6 space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-slate-900 dark:text-white text-2xl font-bold">
-            Mis Citas Médicas
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-            Gestione sus citas con nuestros especialistas
-          </p>
-        </div>
+        <PageTitle
+          icon={CalendarClock}
+          accent="emerald"
+          title="Mis Citas Médicas"
+          subtitle="Gestione sus citas con nuestros especialistas"
+        />
         <button
           onClick={() => setShowNuevaModal(true)}
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-semibold shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"

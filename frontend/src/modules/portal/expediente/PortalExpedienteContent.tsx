@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/shared/PageTitle";
 import { useState, useEffect } from "react";
 import { useAuthStore } from "@/modules/auth/auth.store";
 import { useCitasStore } from "@/modules/citas/citas.store";
@@ -89,12 +90,12 @@ export function PortalExpedienteContent() {
   return (
     <div className="p-6 space-y-6 max-w-5xl mx-auto">
       {/* Header */}
-      <div>
-        <h1 className="text-slate-900 dark:text-white text-2xl font-bold">Mi Expediente Médico</h1>
-        <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-          Historial clínico, consultas y diagnósticos aprobados.
-        </p>
-      </div>
+      <PageTitle
+        icon={FileText}
+        accent="emerald"
+        title="Mi Expediente Médico"
+        subtitle="Historial clínico, consultas y diagnósticos aprobados."
+      />
 
       {/* Patient Summary Card */}
       <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 rounded-2xl p-6 flex flex-col md:flex-row gap-6 items-start md:items-center">

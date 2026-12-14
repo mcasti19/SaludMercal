@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/shared/PageTitle";
 import { apiGetMyPatient, ApiPatient } from "@/lib/api";
 import { useAuthStore } from "@/modules/auth/auth.store";
 import {
@@ -10,6 +11,7 @@ import {
   Phone,
   ShieldCheck,
   Users,
+  User,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -50,14 +52,12 @@ export function PortalPerfilContent() {
     <div className="p-6 space-y-6 max-w-5xl mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-slate-900 dark:text-white text-2xl font-bold">
-            Mi Perfil y Ficha Técnica
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-            Información laboral, médica y grupo familiar directo de Mercal
-          </p>
-        </div>
+        <PageTitle
+          icon={User}
+          accent="emerald"
+          title="Mi Perfil y Ficha Técnica"
+          subtitle="Información laboral, médica y grupo familiar directo de Mercal"
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

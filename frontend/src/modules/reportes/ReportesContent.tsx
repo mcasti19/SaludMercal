@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/shared/PageTitle";
 import { useState, useEffect, useMemo } from "react";
 import { OtrasSedesCard } from "./OtrasSedesCard";
 import { RepososAnalyticsSection } from "./RepososAnalyticsSection";
@@ -160,13 +161,11 @@ export function ReportesContent() {
     <div className="p-6 space-y-6">
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-slate-900 dark:text-white text-2xl font-bold">Reportes y Estadísticas</h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-            Control estadístico por mes y año — {selectedMonthLabel} {selectedYear}
-            {summary?.range ? ` (${summary.range.from} al ${summary.range.to})` : ""}
-          </p>
-        </div>
+        <PageTitle
+          icon={BarChart3}
+          title="Reportes y Estadísticas"
+          subtitle={`Control estadístico por mes y año — ${selectedMonthLabel} ${selectedYear}${summary?.range ? ` (${summary.range.from} al ${summary.range.to})` : ""}`}
+        />
 
         <div className="flex flex-wrap items-center gap-2.5">
           {isLoading && (

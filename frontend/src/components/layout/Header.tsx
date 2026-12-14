@@ -7,8 +7,8 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/modules/auth/auth.store";
 import {
-  Bell,
   Building2,
+  Calendar,
   ChevronDown,
   Globe,
   LogOut,
@@ -16,6 +16,15 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+
+function formatHeaderDate(): string {
+  return new Intl.DateTimeFormat("es-VE", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date());
+}
 
 export function Header() {
   const router = useRouter();
@@ -28,92 +37,73 @@ export function Header() {
   };
 
   const initials = user
-    ? `${user.nombre[0]}${user.apellido[0]}`.toUpperCase()
+    ? `${user.nombre?.[0] ?? ""}${user.apellido?.[0] ?? ""}`.toUpperCase() ||
+      "U"
     : "??";
 
   return (
-    <header className="h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm border-b border-slate-200 dark:border-slate-700/50 flex items-center justify-between px-6 shrink-0 z-10">
-      {/* Page title area — left side */}
-      <div className="flex items-center gap-3">
-        <SidebarTrigger className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white" />
-        <MercalLogo size={28} className="md:hidden" />
-        <div className="w-1 h-6 rounded-full bg-linear-to-b from-blue-500 to-cyan-500 hidden md:block" />
-        <div className="hidden md:block">
-          <h2 className="text-slate-900 dark:text-white font-semibold text-sm leading-tight">
-            SERVICIO MEDICO MERCAL
-          </h2>
-          <p className="text-slate-500 dark:text-slate-400 text-xs">
-            Mercal C.A.
-          </p>
-        </div>
+    <header className="h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 shrink-0 z-20">
+      {/* Left side: Trigger + Scope + Date */}
+      <div className="flex items-center gap-3 min-w-0">
+        <SidebarTrigger className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-xl" />
+        <MercalLogo size={28} className="md:hidden shrink-0" />
 
         {/* Location / Scope Badge */}
         {user && (
-          <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/60 text-xs shadow-xs ml-2">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70 text-xs shrink-0">
             {user.role === "SUPERADMIN" ? (
-              <span className="flex items-center gap-1.5 text-blue-600 dark:text-cyan-400 font-semibold">
+              <span className="flex items-center gap-1.5 text-blue-600 dark:text-cyan-400 font-medium">
                 <Globe className="w-3.5 h-3.5" />
-                <span>Ámbito Nacional (24 Estados + Sede Central)</span>
+                <span>Ámbito Nacional</span>
               </span>
             ) : user.isHeadquarters ? (
-              <span className="flex items-center gap-1.5 text-blue-700 dark:text-blue-300 font-semibold">
+              <span className="flex items-center gap-1.5 text-blue-700 dark:text-blue-300 font-medium">
                 <Building2 className="w-3.5 h-3.5 text-blue-500" />
                 <span>Sede Central</span>
-                <span className="text-slate-500 dark:text-slate-400 font-normal">
-                  (Torre Caracas)
-                </span>
               </span>
             ) : (
               <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 font-medium">
                 <MapPin className="w-3.5 h-3.5 text-emerald-500" />
                 <span>{user.locationName ?? "Sede Regional"}</span>
-                {user.locationState && (
-                  <span className="text-slate-500 dark:text-slate-400">
-                    ({user.locationState})
-                  </span>
-                )}
               </span>
             )}
           </div>
         )}
+
+        <div className="hidden md:flex items-center gap-1.5 pl-3 border-l border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 capitalize">
+          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+          <span>{formatHeaderDate()}</span>
+        </div>
       </div>
 
-      {/* Right side */}
-      <div className="flex items-center gap-3">
+      {/* Right side: Controls & User Profile */}
+      <div className="flex items-center gap-2.5 shrink-0">
         {user?.role === "DESARROLLADOR" && <EmergencyAccessButton />}
         <ThemeToggle />
 
-        {/* Notifications */}
-        <button
-          id="header-notifications-btn"
-          className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 dark:hover:text-white transition-colors"
-        >
-          <Bell className="w-4 h-4" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-blue-500" />
-        </button>
+        <div className="w-px h-6 bg-slate-200 dark:bg-slate-800 mx-0.5 hidden sm:block" />
 
         {/* User menu */}
         <div className="relative">
           <button
             id="header-user-menu-btn"
-            onClick={() => setMenuOpen(!menuOpen)}
-            className="flex items-center gap-3 pl-3 pr-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors"
+            onClick={() => setMenuOpen((o) => !o)}
+            className="flex items-center gap-2.5 pl-1.5 pr-2.5 py-1.5 rounded-xl bg-slate-100/80 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60 transition-all cursor-pointer"
           >
-            {/* Avatar */}
-            <div className="w-8 h-8 rounded-lg bg-linear-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white text-xs font-bold shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-linear-to-br from-blue-600 to-cyan-500 flex items-center justify-center text-white text-xs font-bold shadow-xs shrink-0">
               {initials}
             </div>
-            <div className="text-left hidden sm:block">
-              <p className="text-slate-900 dark:text-white text-xs font-semibold leading-tight">
+            <div className="text-left hidden sm:block max-w-[170px]">
+              <p className="text-slate-900 dark:text-white text-xs font-semibold leading-tight truncate">
                 {user?.nombre} {user?.apellido}
               </p>
-              <p className="text-slate-500 dark:text-slate-400 text-xs leading-tight">
+              <p className="text-slate-500 dark:text-slate-400 text-[11px] leading-tight truncate">
                 {user?.roleLabel}
               </p>
             </div>
             <ChevronDown
               className={cn(
-                "w-4 h-4 text-slate-500 dark:text-slate-400 transition-transform",
+                "w-3.5 h-3.5 text-slate-500 dark:text-slate-400 transition-transform duration-200",
                 menuOpen && "rotate-180",
               )}
             />
@@ -126,25 +116,32 @@ export function Header() {
                 className="fixed inset-0 z-10"
                 onClick={() => setMenuOpen(false)}
               />
-              <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl shadow-black/10 dark:shadow-black/30 z-20 overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-700">
-                  <p className="text-slate-900 dark:text-white text-sm font-semibold">
-                    {user?.nombre} {user?.apellido}
-                  </p>
-                  <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
-                    {user?.email}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-500/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-300 text-xs font-medium">
+              <div className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl shadow-black/10 dark:shadow-black/40 z-20 overflow-hidden">
+                <div className="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-linear-to-br from-blue-600 to-cyan-500 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                      {initials}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-slate-900 dark:text-white text-sm font-semibold truncate">
+                        {user?.nombre} {user?.apellido}
+                      </p>
+                      <p className="text-slate-500 dark:text-slate-400 text-xs truncate">
+                        {user?.email}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-500/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-300 text-[11px] font-medium">
                       {user?.roleLabel}
                     </span>
                     {user?.isHeadquarters ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-medium">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-medium">
                         <Building2 className="w-3 h-3 text-blue-500" />
                         Sede Central
                       </span>
                     ) : user?.locationName ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-medium">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-medium">
                         <MapPin className="w-3 h-3 text-emerald-500" />
                         {user.locationName}
                       </span>
@@ -155,7 +152,7 @@ export function Header() {
                   <button
                     id="header-logout-btn"
                     onClick={handleLogout}
-                    className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10 text-sm transition-colors"
+                    className="flex items-center gap-2 w-full px-3 py-2 rounded-xl text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10 text-sm font-medium transition-colors cursor-pointer"
                   >
                     <LogOut className="w-4 h-4" />
                     Cerrar Sesión

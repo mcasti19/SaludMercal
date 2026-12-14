@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/shared/PageTitle";
 import { useState, useMemo, useEffect } from "react";
 import {
   Plus,
@@ -127,12 +128,11 @@ export function CitasContent() {
 
       {/* Header */}
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-slate-900 dark:text-white text-2xl font-bold">Citas Médicas</h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-            Gestión y seguimiento de citas — {citas.length} registros totales
-          </p>
-        </div>
+        <PageTitle
+          icon={CalendarClock}
+          title="Citas Médicas"
+          subtitle={`Gestión y seguimiento de citas — ${citas.length} registros totales`}
+        />
         {canCreateAppointment && (
           <button
             id="citas-nueva-btn"

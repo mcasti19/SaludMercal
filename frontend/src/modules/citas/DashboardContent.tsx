@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/shared/PageTitle";
 import { useEffect } from "react";
 import {
   CalendarClock,
@@ -10,6 +11,7 @@ import {
   XCircle,
   ActivitySquare,
   ArrowRight,
+  LayoutDashboard,
 } from "lucide-react";
 import { useCitasStore, getTodayLocalString } from "@/modules/citas/citas.store";
 import { usePacientesStore } from "@/modules/pacientes/pacientes.store";
@@ -49,12 +51,11 @@ export function DashboardContent() {
   return (
     <div className="p-6 space-y-6">
       {/* Page header */}
-      <div>
-        <h1 className="text-slate-900 dark:text-white text-2xl font-bold">Dashboard</h1>
-        <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-          Resumen del sistema de gestión médica — {formatDate(today)}
-        </p>
-      </div>
+      <PageTitle
+        icon={LayoutDashboard}
+        title="Dashboard"
+        subtitle={`Resumen del sistema de gestión médica — ${formatDate(today)}`}
+      />
 
       {/* Stats grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

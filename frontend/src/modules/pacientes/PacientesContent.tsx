@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/shared/PageTitle";
 import { calcularEdad } from "@/lib/utils";
 import { useAuthStore } from "@/modules/auth/auth.store";
 import { usePacientesStore } from "@/modules/pacientes/pacientes.store";
@@ -88,15 +89,11 @@ export function PacientesContent() {
 
       {/* Header */}
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-slate-900 dark:text-white text-2xl font-bold">
-            Pacientes
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-            {pacientes.length} pacientes registrados en red nacional · {activos}{" "}
-            activos · {inactivos} inactivos
-          </p>
-        </div>
+        <PageTitle
+          icon={Users}
+          title="Pacientes"
+          subtitle={`${pacientes.length} pacientes registrados en red nacional · ${activos} activos · ${inactivos} inactivos`}
+        />
         {canRegisterCommission && (
           <button
             id="pacientes-comision-btn"

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/shared/PageTitle";
 import { TURNOS_CONFIG } from "@/lib/constants";
 import { useAuthStore } from "@/modules/auth/auth.store";
 import { Medico } from "@/types";
@@ -95,15 +96,11 @@ export function MedicosContent() {
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-slate-900 dark:text-white text-2xl font-bold">
-            Médicos y Especialidades
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-            {medicos.length} médicos registrados · {medicosActivos.length}{" "}
-            activos · {medicosInactivos.length} inactivos
-          </p>
-        </div>
+        <PageTitle
+          icon={Stethoscope}
+          title="Médicos y Especialidades"
+          subtitle={`${medicos.length} médicos registrados · ${medicosActivos.length} activos · ${medicosInactivos.length} inactivos`}
+        />
         {canCreateSpecialty && (
           <button
             id="nueva-especialidad-btn"

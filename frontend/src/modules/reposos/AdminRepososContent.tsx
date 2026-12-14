@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/shared/PageTitle";
 import { useState, useEffect } from "react";
 import { useRepososStore } from "@/modules/reposos/reposos.store";
 import { useAuthStore } from "@/modules/auth/auth.store";
@@ -153,12 +154,11 @@ export function AdminRepososContent() {
     <div className="p-6 space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-slate-900 dark:text-white text-2xl font-bold">Reposos Médicos</h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-            Cargue reposos manuscritos escaneados y audite los documentos registrados.
-          </p>
-        </div>
+        <PageTitle
+          icon={FileBox}
+          title="Reposos Médicos"
+          subtitle="Cargue reposos manuscritos escaneados y audite los documentos registrados."
+        />
         {canUploadManualLeave && (
           <button
             type="button"

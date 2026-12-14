@@ -209,8 +209,8 @@ export function AppSidebar() {
 
       <SidebarFooter className="p-4 border-t border-slate-200 dark:border-slate-800">
         {!collapsed && (
-          <p className="text-xs text-slate-400 dark:text-slate-500 text-center">
-            Mercal C.A. v0.1.0
+          <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center tabular-nums">
+            Mercal C.A. · v0.1.0
           </p>
         )}
       </SidebarFooter>
