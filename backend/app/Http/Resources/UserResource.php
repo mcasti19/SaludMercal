@@ -23,7 +23,7 @@ class UserResource extends JsonResource
             'password_expires_at' => $this->password_expires_at?->toIso8601String(),
             'is_password_expired' => $this->isPasswordExpired(),
             'session_timeout_minutes' => $this->session_timeout_minutes,
-            'national_id' => $this->patient?->national_id,
+            'national_id' => $this->national_id ?? $this->patient?->national_id,
             'department' => $this->patient?->department?->name,
             'patient_id' => $this->patient?->id,
             'location_id' => $this->location_id,

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\UserDirectoryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -15,6 +16,8 @@ use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
+    public function __construct(private readonly UserDirectoryService $directoryAccounts) {}
+
     public function index(Request $request): AnonymousResourceCollection
     {
         $this->authorize('viewAny', User::class);
@@ -72,7 +75,8 @@ class UserController extends Controller
         $data['password_expires_at'] = now()->addMonths($expirationMonths);
         $data['must_change_password'] = $data['must_change_password'] ?? true;
 
-        $user = User::create($data);
+        // With a national ID the account is created from the corporate directory (identity + initial password).
+        $user = empty($data['national_id']) ? User::create($data) : $this->directoryAccounts->create($data);
         $user->loadMissing(['location', 'patient.department']);
 
         return (new UserResource($user))

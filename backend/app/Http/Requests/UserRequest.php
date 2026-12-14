@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\UserRole;
+use App\Http\Requests\Concerns\NormalizesNationalId;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -10,11 +11,23 @@ use Illuminate\Validation\Rules\Password;
 
 class UserRequest extends FormRequest
 {
+    use NormalizesNationalId;
+
     public function authorize(): bool
     {
         $user = $this->route('user');
 
         return $user ? $this->user()->can('update', $user) : $this->user()->can('create', User::class);
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->normalizeNationalId();
+
+        // The username is the local part of the e-mail (before "@") unless one is given explicitly.
+        if (! $this->route('user') && ! $this->filled('username') && is_string($this->input('email')) && str_contains($this->input('email'), '@')) {
+            $this->merge(['username' => mb_strtolower(trim(strstr($this->input('email'), '@', true)))]);
+        }
     }
 
     private function targetIsTerritorialStaff(?User $target): bool
@@ -44,7 +57,11 @@ class UserRequest extends FormRequest
         }
 
         return [
-            'name' => [$isCreating ? 'required' : 'sometimes', 'string', 'max:255'],
+            // Accounts created from the corporate directory: identity and initial password come from it.
+            'national_id' => $isCreating
+                ? ['nullable', 'string', 'regex:'.self::NATIONAL_ID_REGEX, Rule::unique('users', 'national_id')]
+                : ['exclude'],
+            'name' => $isCreating ? ['required_without:national_id', 'nullable', 'string', 'max:255'] : ['sometimes', 'string', 'max:255'],
             'username' => [
                 $isCreating ? 'required' : 'sometimes',
                 'string',
@@ -76,7 +93,9 @@ class UserRequest extends FormRequest
             'password_expiration_months' => ['sometimes', 'integer', Rule::in([3, 6, 12])],
             'session_timeout_minutes' => ['sometimes', 'integer', Rule::in([5, 20, 30, 60])],
             'password' => [
-                $isCreating ? 'required' : 'nullable',
+                // Directory accounts start with the national ID as password (policy exception, forced change).
+                $isCreating ? 'required_without:national_id' : 'sometimes',
+                'nullable',
                 'string',
                 Password::min(8)->letters()->mixedCase()->numbers(),
             ],

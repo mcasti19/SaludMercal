@@ -156,26 +156,54 @@ class PatientDirectoryTest extends TestCase
         $this->assertContains(429, $codes->all());
     }
 
-    public function test_central_database_driver_reads_the_configured_view_and_columns(): void
+    public function test_central_database_driver_reads_the_employees_mercal_view(): void
     {
-        config(['database.connections.central' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => ''], 'employee_directory.view' => 'vw_empleados']);
-        Schema::connection('central')->create('vw_empleados', function ($t) {
-            foreach (['cedula', 'nombres', 'apellidos', 'fecha_nacimiento', 'sexo', 'telefono', 'correo', 'cargo', 'departamento', 'sede', 'estatus'] as $c) {
+        config(['database.connections.central' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+        Schema::connection('central')->create('employees_mercal', function ($t) {
+            foreach (['cedula', 'full_name', 'administrative_unit', 'dependence', 'position'] as $c) {
                 $t->string($c)->nullable();
             }
+            $t->boolean('is_active')->nullable();
         });
-        DB::connection('central')->table('vw_empleados')->insert([
-            'cedula' => '20111222', 'nombres' => 'LUISA', 'apellidos' => 'FERNANDEZ', 'fecha_nacimiento' => '1988-03-14 00:00:00',
-            'sexo' => 'F', 'cargo' => 'Analista', 'departamento' => 'RRHH', 'sede' => 'Zulia', 'estatus' => 'EGRESADO',
+        DB::connection('central')->table('employees_mercal')->insert([
+            ['cedula' => '20111222', 'full_name' => 'FERNANDEZ ROJAS LUISA MARIA', 'administrative_unit' => 'GERENCIA DE TALENTO HUMANO',
+                'dependence' => 'JEFATURA ESTADAL ZULIA', 'position' => 'ANALISTA', 'is_active' => false],
+            ['cedula' => '81777888', 'full_name' => 'MORENO , NEYLA JOSEFINA', 'administrative_unit' => 'PRESIDENCIA',
+                'dependence' => 'PRESIDENCIA', 'position' => null, 'is_active' => true],
         ]);
 
-        $record = (new CentralEmployeeDirectory)->find('V-20111222');
+        $directory = new CentralEmployeeDirectory;
+        $record = $directory->find('V-20111222');
 
-        $this->assertSame('LUISA', $record->firstName);
-        $this->assertSame('1988-03-14', $record->birthDate);
-        $this->assertSame('female', $record->gender);
+        $this->assertSame('V-20111222', $record->nationalId);
+        $this->assertSame('Luisa Maria', $record->firstName);
+        $this->assertSame('Fernandez Rojas', $record->lastName);
+        $this->assertNull($record->birthDate);
+        $this->assertSame('ANALISTA', $record->jobTitle);
+        $this->assertSame('GERENCIA DE TALENTO HUMANO', $record->department);
         $this->assertFalse($record->isActive);
-        $this->assertNull((new CentralEmployeeDirectory)->find('V-1'));
         $this->assertSame($this->zulia->id, app(SedeResolver::class)->resolve($record->sede)?->id);
+
+        // Foreigners keep their nationality prefix; the view stores digits only.
+        $foreigner = $directory->find('E-81777888');
+        $this->assertSame('E-81777888', $foreigner->nationalId);
+        $this->assertSame('Moreno', $foreigner->lastName);
+        $this->assertTrue($foreigner->isActive);
+        $this->assertNull($directory->find('V-1'));
+
+        // Birth date and gender are not in the view, so they stay editable on imported patients.
+        $this->assertNotContains('birth_date', $directory->ownedPatientFields());
+        $this->assertContains('first_name', $directory->ownedPatientFields());
+    }
+
+    public function test_patient_without_birth_date_from_the_directory_can_complete_it(): void
+    {
+        $this->employee('V-20111222', 'Sede Central', true, ['birth_date' => null]);
+        $this->actAs(UserRole::Admin, $this->central);
+
+        $id = $this->postJson('/api/v1/patients/from-directory', ['national_id' => 'V-20111222'])
+            ->assertCreated()->assertJsonPath('data.birth_date', null)->json('data.id');
+
+        $this->assertNotNull($id);
     }
 }

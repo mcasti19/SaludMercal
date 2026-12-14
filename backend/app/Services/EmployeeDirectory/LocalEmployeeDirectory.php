@@ -2,6 +2,7 @@
 
 namespace App\Services\EmployeeDirectory;
 
+use App\Models\Patient;
 use Illuminate\Support\Facades\DB;
 
 /** Development/test driver backed by the local `directory_employees` stub table. */
@@ -24,5 +25,11 @@ class LocalEmployeeDirectory implements EmployeeDirectory
             sede: $row->sede,
             isActive: (bool) $row->is_active,
         ) : null;
+    }
+
+    /** The stub table has every identity column. */
+    public function ownedPatientFields(): array
+    {
+        return Patient::DIRECTORY_FIELDS;
     }
 }

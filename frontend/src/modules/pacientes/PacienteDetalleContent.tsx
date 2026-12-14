@@ -436,9 +436,9 @@ export function PacienteDetalleContent({
               Nacimiento / Edad
             </span>
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-              {calcularEdad(p.fechaNacimiento)} años
+              {calcularEdad(p.fechaNacimiento) !== null ? `${calcularEdad(p.fechaNacimiento)} años` : "Sin registrar"}
             </p>
-            <p className="text-xs text-slate-400">{p.fechaNacimiento}</p>
+            <p className="text-xs text-slate-400">{p.fechaNacimiento ?? "—"}</p>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800">

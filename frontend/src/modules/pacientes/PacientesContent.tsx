@@ -276,7 +276,7 @@ export function PacientesContent() {
                       <p className="text-slate-500 text-xs">{p.email || "—"}</p>
                     </td>
                     <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">
-                      {calcularEdad(p.fechaNacimiento)} años
+                      {calcularEdad(p.fechaNacimiento) !== null ? `${calcularEdad(p.fechaNacimiento)} años` : "—"}
                     </td>
                     <td className="px-5 py-3.5">
                       <span

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PersonName;
 use App\Enums\Gender;
 use App\Enums\UserRole;
 use App\Models\Concerns\Auditable;
@@ -49,6 +50,12 @@ class Patient extends Model
     protected function fullName(): Attribute
     {
         return Attribute::get(fn () => "{$this->first_name} {$this->last_name}");
+    }
+
+    /** First name + first surname ("José Medina"), for compact listings. */
+    protected function shortName(): Attribute
+    {
+        return Attribute::get(fn () => PersonName::short((string) $this->first_name, (string) $this->last_name));
     }
 
     /**
