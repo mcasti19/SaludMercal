@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/modules/auth/auth.store";
+import { ForcePasswordChangeModal } from "@/components/auth/ForcePasswordChangeModal";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { PortalSidebar } from "./PortalSidebar";
 import { PortalHeader } from "./PortalHeader";
@@ -25,6 +26,14 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
         <div className="w-8 h-8 border-2 border-emerald-500/30 border-t-emerald-500 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (user?.mustChangePassword || user?.isPasswordExpired) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+        <ForcePasswordChangeModal />
       </div>
     );
   }

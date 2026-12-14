@@ -32,13 +32,13 @@ enum UserRole: string
     /** Roles that manage user accounts and system access. */
     public function canManageUsers(): bool
     {
-        return $this === self::LogicalSecurity;
+        return in_array($this, [self::LogicalSecurity, self::SuperAdmin], true);
     }
 
     /** Roles that have national (all-sedes) scope for user management. */
     public function hasNationalUserScope(): bool
     {
-        return $this === self::LogicalSecurity;
+        return in_array($this, [self::LogicalSecurity, self::SuperAdmin], true);
     }
 
     /** Roles that are strictly limited to technical IAM security (no clinical data access). */

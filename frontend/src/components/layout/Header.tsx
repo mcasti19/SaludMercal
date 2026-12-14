@@ -40,7 +40,7 @@ export function Header() {
         <div className="w-1 h-6 rounded-full bg-linear-to-b from-blue-500 to-cyan-500 hidden md:block" />
         <div className="hidden md:block">
           <h2 className="text-slate-900 dark:text-white font-semibold text-sm leading-tight">
-            SERVICIO MEDICO MERCAL C.A.
+            SERVICIO MEDICO MERCAL
           </h2>
           <p className="text-slate-500 dark:text-slate-400 text-xs">
             Mercal C.A.

@@ -1,4 +1,4 @@
-# Reglas de Negocio — SERVICIO MEDICO MERCAL C.A.
+# Reglas de Negocio — SERVICIO MEDICO MERCAL.
 
 **Fecha de consolidación:** 2026-12-09  
 **Referencia del plan técnico:** [PLAN_CAMBIOS_REUNION.md](./PLAN_CAMBIOS_REUNION.md)
@@ -11,22 +11,23 @@ Este documento reúne las **reglas funcionales y de autorización vigentes** aco
 
 > **Nota:** El rol **Enfermería / Enfermera (`nurse`)** queda **eliminado** del sistema.
 
-| Rol | Identificador | Módulos visibles | Qué puede hacer | Restricciones explícitas |
-|---|---|---|---|---|
-| **SuperAdmin** | `super_admin` | Dashboard, Citas, Pacientes, Médicos, Reportes, Reposos, Catálogos/Auditoría | Gestión operativa nacional, catálogos y estadísticas | **No administra ni ve Usuarios, Roles ni Permisos** (exclusivo de Seguridad Lógica). **No aprueba reposos.** |
-| **Administrador (Sede)** | `admin` | Dashboard, Citas, Pacientes, Médicos, Reportes, Reposos (ver) | Gestión administrativa de su sede / grupo territorial | **No administra ni ve Usuarios, Roles ni Permisos.** **No aprueba reposos.** |
-| **Supervisor de Área** | `area_supervisor` | Igual que Administrador (módulos operativos/reportes de su sede) | Ver y gestionar operaciones de su sede/grupo territorial; **único rol autorizado para aprobar reposos** | **No puede eliminar ningún registro.** **No administra ni ve Usuarios, Roles ni Permisos.** |
-| **Recepción** | `receptionist` | **Únicamente Citas Médicas** (`/citas`) | Confirmar, atender/pasar, reprogramar, cancelar citas (antes de En Atención), agendar citas derivadas de referencias médicas y registrar citas de cortesía | **Solamente maneja citas.** No accede a Pacientes, Médicos, Reportes, Reposos, Usuarios ni Dashboard. |
-| **Médico** | `doctor` | Citas propias, Pacientes tratados/de atención, Reposos de su especialidad | Atender y completar consultas; registrar asistencias por orden de llegada (**Medicina General** y **Pediatría**); cargar **información médica** de la ficha del paciente; emitir **referencias** (solo Medicina General); emitir **Informe Médico PDF** | No accede a Dashboard, Reportes, Médicos, Usuarios ni Reposos globales. No aprueba reposos. |
-| **Analista** | `analyst` | **Únicamente Pacientes** (`/pacientes`, `/pacientes/[id]`) | Consultar la ficha de los pacientes y **editar únicamente el grupo familiar (`beneficiaries`) del empleado** | No ve Dashboard, Citas, Médicos, Reportes, Reposos ni Usuarios. No carga ni edita información clínica médica. |
-| **Seguridad Lógica (OTIC)** | `logical_security` | **Únicamente Gestión de Usuarios, Roles y Permisos** (`/usuarios`) y Auditoría IAM | **Único rol autorizado para ver y administrar Roles, Usuarios y Permisos** en todas las sedes, políticas de contraseña y bitácora IAM | **Ningún otro rol puede ver ni administrar Usuarios, Roles y Permisos.** Sin acceso a datos clínicos. |
-| **Empleado (Portal)** | `employee` | Portal del Empleado (`/portal/*`) | Solicitar citas en especialidades que requieren cita (para sí o beneficiario precargado), descargar sus Informes Médicos, ver su expediente y cargar reposos externos escaneados | No agenda Medicina General ni Pediatría (atención directa por orden de llegada). No agenda especialidades restringidas por primera vez sin referencia. |
+| Rol                         | Identificador      | Módulos visibles                                                                   | Qué puede hacer                                                                                                                                                                                                                                         | Restricciones explícitas                                                                                                                               |
+| --------------------------- | ------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **SuperAdmin**              | `super_admin`      | Dashboard, Citas, Pacientes, Médicos, Reportes, Reposos, Catálogos/Auditoría       | Gestión operativa nacional, catálogos y estadísticas                                                                                                                                                                                                    | **No administra ni ve Usuarios, Roles ni Permisos** (exclusivo de Seguridad Lógica). **No aprueba reposos.**                                           |
+| **Administrador (Sede)**    | `admin`            | Dashboard, Citas, Pacientes, Médicos, Reportes, Reposos (ver)                      | Gestión administrativa de su sede / grupo territorial                                                                                                                                                                                                   | **No administra ni ve Usuarios, Roles ni Permisos.** **No aprueba reposos.**                                                                           |
+| **Supervisor de Área**      | `area_supervisor`  | Igual que Administrador (módulos operativos/reportes de su sede)                   | Ver y gestionar operaciones de su sede/grupo territorial; **único rol autorizado para aprobar reposos**                                                                                                                                                 | **No puede eliminar ningún registro.** **No administra ni ve Usuarios, Roles ni Permisos.**                                                            |
+| **Recepción**               | `receptionist`     | **Únicamente Citas Médicas** (`/citas`)                                            | Confirmar, atender/pasar, reprogramar, cancelar citas (antes de En Atención), agendar citas derivadas de referencias médicas y registrar citas de cortesía                                                                                              | **Solamente maneja citas.** No accede a Pacientes, Médicos, Reportes, Reposos, Usuarios ni Dashboard.                                                  |
+| **Médico**                  | `doctor`           | Citas propias, Pacientes tratados/de atención, Reposos de su especialidad          | Atender y completar consultas; registrar asistencias por orden de llegada (**Medicina General** y **Pediatría**); cargar **información médica** de la ficha del paciente; emitir **referencias** (solo Medicina General); emitir **Informe Médico PDF** | No accede a Dashboard, Reportes, Médicos, Usuarios ni Reposos globales. No aprueba reposos.                                                            |
+| **Analista**                | `analyst`          | **Únicamente Pacientes** (`/pacientes`, `/pacientes/[id]`)                         | Consultar la ficha de los pacientes y **editar únicamente el grupo familiar (`beneficiaries`) del empleado**                                                                                                                                            | No ve Dashboard, Citas, Médicos, Reportes, Reposos ni Usuarios. No carga ni edita información clínica médica.                                          |
+| **Seguridad Lógica (OTIC)** | `logical_security` | **Únicamente Gestión de Usuarios, Roles y Permisos** (`/usuarios`) y Auditoría IAM | **Único rol autorizado para ver y administrar Roles, Usuarios y Permisos** en todas las sedes, políticas de contraseña y bitácora IAM                                                                                                                   | **Ningún otro rol puede ver ni administrar Usuarios, Roles y Permisos.** Sin acceso a datos clínicos.                                                  |
+| **Empleado (Portal)**       | `employee`         | Portal del Empleado (`/portal/*`)                                                  | Solicitar citas en especialidades que requieren cita (para sí o beneficiario precargado), descargar sus Informes Médicos, ver su expediente y cargar reposos externos escaneados                                                                        | No agenda Medicina General ni Pediatría (atención directa por orden de llegada). No agenda especialidades restringidas por primera vez sin referencia. |
 
 ---
 
 ## 2. Modalidades de Atención y Reglas de Citas
 
 ### 2.1 Especialidades por orden de llegada (SIN cita previa)
+
 - **Aplica únicamente a:** **Medicina General** y **Pediatría**.
 - **Regla:** Los empleados (y sus beneficiarios, en Pediatría/Medicina General) **no solicitan ni programan cita previa** para estas especialidades; acuden presencialmente por orden de llegada.
 - **Bloqueo en agendas previas:** El Portal del Empleado y la creación estándar de citas impiden seleccionar Medicina General o Pediatría como cita programada anticipada.
@@ -34,6 +35,7 @@ Este documento reúne las **reglas funcionales y de autorización vigentes** aco
   - Este registro contabiliza estadísticamente la atención en reportes, permite al médico de **Medicina General** emitir referencias hacia otras especialidades y genera la base clínica para emitir el **Informe Médico PDF**.
 
 ### 2.2 Especialidades que requieren cita previa (Resto de especialidades)
+
 - **Aplica a:** Todas las especialidades distintas de Medicina General y Pediatría (Cardiología, Traumatología, Ginecología, Odontología, Nutrición, Laboratorio, Imagenología, etc.).
 - **Vías obligatorias para poder solicitar cita (para el titular o cada beneficiario por separado):**
   1. Contar con una **referencia médica vigente** emitida previamente desde **Medicina General**, **O**
@@ -41,6 +43,7 @@ Este documento reúne las **reglas funcionales y de autorización vigentes** aco
 - **Regla de no transferencia:** Una referencia o consulta previa del titular no habilita al beneficiario (ni viceversa).
 
 ### 2.3 Edición de citas y cortesía
+
 - Solo pueden editarse/reprogramarse citas en estado **Pendiente** o **Confirmada**. Desde **En Atención** en adelante (`EN_ATENCION`, `COMPLETADA`, `CANCELADA`) queda prohibida toda edición.
 - **Citas de cortesía:** Permiten atender invitados/familiares no directos autorizados por un empleado, gestionadas por el personal autorizado (Recepción / Supervisor de Área / Admin) sin requerir referencia previa.
 

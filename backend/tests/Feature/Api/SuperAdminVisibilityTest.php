@@ -46,12 +46,16 @@ class SuperAdminVisibilityTest extends TestCase
         $this->deleteJson("/api/v1/users/{$superAdmin->id}")->assertForbidden();
     }
 
-    public function test_no_role_except_logical_security_can_view_or_manage_users(): void
+    public function test_superadmin_can_manage_users_while_other_non_security_roles_cannot(): void
     {
         $target = User::factory()->role(UserRole::Employee)->create();
 
+        $this->actingAsRole(UserRole::SuperAdmin);
+        $this->getJson('/api/v1/users')->assertOk();
+        $this->getJson("/api/v1/users/{$target->id}")->assertOk();
+        $this->patchJson("/api/v1/users/{$target->id}", ['is_active' => false])->assertOk();
+
         foreach ([
-            UserRole::SuperAdmin,
             UserRole::Admin,
             UserRole::AreaSupervisor,
             UserRole::Analyst,

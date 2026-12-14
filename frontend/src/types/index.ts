@@ -55,6 +55,8 @@ export interface AuthUser {
   locationName?: string;
   locationState?: string;
   isHeadquarters?: boolean;
+  mustChangePassword?: boolean;
+  isPasswordExpired?: boolean;
 }
 
 // Beneficiarios Familiares del Paciente

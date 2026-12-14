@@ -1,5 +1,6 @@
 "use client";
 
+import { ForcePasswordChangeModal } from "@/components/auth/ForcePasswordChangeModal";
 import { MercalLogo } from "@/components/shared/MercalLogo";
 import { LoginFormValues, loginSchema } from "@/lib/schemas";
 import { getRedirectPath, useAuthStore } from "@/modules/auth/auth.store";
@@ -7,123 +8,17 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Activity,
   AlertCircle,
-  Building2,
-  ClipboardList,
-  Crown,
   Eye,
   EyeOff,
   HeartPulse,
   Lock,
-  MapPin,
   ShieldCheck,
-  Stethoscope,
   User,
-  UserCheck,
-  UserCog,
-  Users,
-  Zap,
 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-
-interface QuickRoleItem {
-  role: string;
-  label: string;
-  username: string;
-  detail: string;
-  icon: React.ComponentType<{ className?: string }>;
-  badgeBg: string;
-  hoverBorder: string;
-}
-
-/** Dev-only shortcut; NODE_ENV is inlined at build time so it is stripped from production bundles. */
-const SHOW_QUICK_ACCESS = process.env.NODE_ENV !== "production";
-
-const QUICK_ROLES: QuickRoleItem[] = [
-  {
-    role: "super_admin",
-    label: "SuperAdmin",
-    username: "moicastillo",
-    detail: "Moisés C. · Nacional",
-    icon: Crown,
-    badgeBg: "bg-amber-500/10 border-amber-500/25 text-amber-300",
-    hoverBorder: "hover:border-amber-500/40 hover:bg-amber-500/5",
-  },
-  {
-    role: "admin_central",
-    label: "Admin Central",
-    username: "admin",
-    detail: "Sede Central Caracas",
-    icon: Building2,
-    badgeBg: "bg-blue-500/10 border-blue-500/25 text-blue-300",
-    hoverBorder: "hover:border-blue-500/40 hover:bg-blue-500/5",
-  },
-  {
-    role: "admin_regional",
-    label: "Admin Estado",
-    username: "admin.zulia",
-    detail: "Coordinación Zulia",
-    icon: MapPin,
-    badgeBg: "bg-sky-500/10 border-sky-500/25 text-sky-300",
-    hoverBorder: "hover:border-sky-500/40 hover:bg-sky-500/5",
-  },
-  {
-    role: "logical_security",
-    label: "Seg. Lógica",
-    username: "seguridad.logica",
-    detail: "División OTIC (IAM)",
-    icon: ShieldCheck,
-    badgeBg: "bg-purple-500/10 border-purple-500/25 text-purple-300",
-    hoverBorder: "hover:border-purple-500/40 hover:bg-purple-500/5",
-  },
-  {
-    role: "doctor",
-    label: "Médico",
-    username: "carlos.mendoza",
-    detail: "Dr. Carlos Mendoza",
-    icon: Stethoscope,
-    badgeBg: "bg-emerald-500/10 border-emerald-500/25 text-emerald-300",
-    hoverBorder: "hover:border-emerald-500/40 hover:bg-emerald-500/5",
-  },
-  {
-    role: "area_supervisor",
-    label: "Sup. de Área",
-    username: "supervisor",
-    detail: "Supervisor (Reposos)",
-    icon: UserCog,
-    badgeBg: "bg-indigo-500/10 border-indigo-500/25 text-indigo-400",
-    hoverBorder: "hover:border-indigo-500/40 hover:bg-indigo-500/5",
-  },
-  {
-    role: "analyst",
-    label: "Analista",
-    username: "analista",
-    detail: "Grupo Familiar",
-    icon: Users,
-    badgeBg: "bg-rose-500/10 border-rose-500/25 text-rose-400",
-    hoverBorder: "hover:border-rose-500/40 hover:bg-rose-500/5",
-  },
-  {
-    role: "receptionist",
-    label: "Recepción",
-    username: "recepcion",
-    detail: "Triage y Citas Central",
-    icon: ClipboardList,
-    badgeBg: "bg-orange-500/10 border-orange-500/25 text-orange-300",
-    hoverBorder: "hover:border-orange-500/40 hover:bg-orange-500/5",
-  },
-  {
-    role: "employee",
-    label: "Paciente / Emp.",
-    username: "empleado",
-    detail: "Juan Carlos Pérez",
-    icon: UserCheck,
-    badgeBg: "bg-teal-500/10 border-teal-500/25 text-teal-300",
-    hoverBorder: "hover:border-teal-500/40 hover:bg-teal-500/5",
-  },
-];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -138,53 +33,38 @@ export default function LoginPage() {
   } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
 
+  const requiresPasswordChange = Boolean(
+    isAuthenticated &&
+      user &&
+      (user.mustChangePassword || user.isPasswordExpired),
+  );
+
   useEffect(() => {
-    if (isHydrated && isAuthenticated && user) {
+    if (isHydrated && isAuthenticated && user && !requiresPasswordChange) {
       router.replace(getRedirectPath(user.role));
     }
-  }, [isHydrated, isAuthenticated, user, router]);
+  }, [isHydrated, isAuthenticated, user, requiresPasswordChange, router]);
 
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { login: "", password: "" },
   });
 
-  const [activeQuickUser, setActiveQuickUser] = useState<string | null>(null);
-
-  const handleQuickLogin = async (username: string) => {
-    if (!SHOW_QUICK_ACCESS) return;
-    const defaultPassword = "Password123*";
-    setValue("login", username, { shouldValidate: true });
-    setValue("password", defaultPassword, { shouldValidate: true });
-    setActiveQuickUser(username);
-    clearError();
-
-    const success = await login(username, defaultPassword);
-    if (success) {
-      const authUser = useAuthStore.getState().user;
-      if (authUser) {
-        router.push(getRedirectPath(authUser.role));
-      } else {
-        router.push("/");
-      }
-    } else {
-      setActiveQuickUser(null);
-    }
-  };
-
   const onSubmit = async (data: LoginFormValues) => {
-    setActiveQuickUser(null);
     const success = await login(data.login, data.password);
     if (success) {
-      const user = useAuthStore.getState().user;
-      if (user) {
-        router.push(getRedirectPath(user.role));
-      } else {
+      const loggedUser = useAuthStore.getState().user;
+      if (
+        loggedUser &&
+        !loggedUser.mustChangePassword &&
+        !loggedUser.isPasswordExpired
+      ) {
+        router.push(getRedirectPath(loggedUser.role));
+      } else if (!loggedUser) {
         router.push("/");
       }
     }
@@ -192,12 +72,17 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex overflow-hidden">
+      {requiresPasswordChange && user && (
+        <ForcePasswordChangeModal
+          onSuccess={() => router.replace(getRedirectPath(user.role))}
+        />
+      )}
       {/* ── PANEL IZQUIERDO ── */}
       <div className="relative hidden lg:flex lg:w-3/5 flex-col justify-between overflow-hidden">
         {/* Imagen de fondo */}
         <Image
           src="/fondoLogin.webp"
-          alt="Fondo SERVICIO MEDICO MERCAL C.A."
+          alt="Fondo SERVICIO MEDICO MERCAL"
           fill
           priority
           className="object-cover object-center"
@@ -219,7 +104,7 @@ export default function LoginPage() {
             </div>
             <div>
               <span className="text-slate-900 font-bold text-2xl xl:text-3xl tracking-tight leading-none block">
-                SERVICIO MEDICO MERCAL C.A.
+                SERVICIO MEDICO MERCAL
               </span>
               <p className="text-sky-700 text-lg font-medium leading-none mt-1.5">
                 Sistema de Gestión de Salud
@@ -300,7 +185,7 @@ export default function LoginPage() {
             </div>
             <div className="text-center">
               <span className="text-slate-900 font-bold text-xl tracking-tight block">
-                SERVICIO MEDICO MERCAL C.A.
+                SERVICIO MEDICO MERCAL
               </span>
               <p className="text-xs text-slate-500 mt-0.5">
                 Sistema de Gestión de Salud
@@ -448,7 +333,7 @@ export default function LoginPage() {
               disabled={isLoading}
               className="w-full py-3.5 px-4 rounded-xl bg-linear-to-r from-blue-600 via-blue-500 to-cyan-500 text-white font-medium text-sm hover:brightness-110 active:scale-[0.98] transition-all duration-200 shadow-lg shadow-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 focus:outline-none focus:ring-4 focus:ring-cyan-500/20"
             >
-              {isLoading && !activeQuickUser ? (
+              {isLoading ? (
                 <span className="flex items-center justify-center gap-2">
                   <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   Autenticando...
@@ -458,65 +343,6 @@ export default function LoginPage() {
               )}
             </button>
           </form>
-
-          {/* ── ACCESOS RÁPIDOS DE DESARROLLO ── */}
-          {SHOW_QUICK_ACCESS && (
-            <div className="mt-8 space-y-3">
-              <div className="relative flex items-center justify-center">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-200" />
-                </div>
-                <div className="relative bg-white px-3 flex items-center gap-1.5 text-xs text-slate-500">
-                  <Zap className="w-3.5 h-3.5 text-sky-500" />
-                  <span className="font-medium tracking-wide">
-                    Acceso Rápido por Rol
-                  </span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-mono">
-                    DEV
-                  </span>
-                </div>
-              </div>
-
-              <p className="text-[11px] text-slate-500 text-center">
-                Haz clic en cualquier rol para ingresar automáticamente
-              </p>
-
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                {QUICK_ROLES.map((r) => {
-                  const Icon = r.icon;
-                  const isSelectedLoading =
-                    isLoading && activeQuickUser === r.username;
-                  return (
-                    <button
-                      key={r.username}
-                      type="button"
-                      disabled={isLoading}
-                      onClick={() => handleQuickLogin(r.username)}
-                      className={`group relative flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-sky-50/60 ${r.hoverBorder} transition-all duration-200 text-left cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed`}
-                    >
-                      <div
-                        className={`p-1.5 rounded-lg border shrink-0 transition-transform duration-200 group-hover:scale-105 ${r.badgeBg}`}
-                      >
-                        {isSelectedLoading ? (
-                          <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin block" />
-                        ) : (
-                          <Icon className="w-3.5 h-3.5" />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold text-slate-800 group-hover:text-slate-900 truncate">
-                          {r.label}
-                        </p>
-                        <p className="text-[10px] text-slate-500 truncate">
-                          {r.detail}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
           {/* Badge Informativo */}
           <div className="mt-8 p-3.5 rounded-xl bg-sky-50/80 border border-sky-100">

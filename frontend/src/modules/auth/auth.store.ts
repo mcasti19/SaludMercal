@@ -71,6 +71,8 @@ function mapApiUser(apiUser: ApiUser): AuthUser {
     locationName: apiUser.location?.name ?? undefined,
     locationState: apiUser.location?.state ?? undefined,
     isHeadquarters: apiUser.location?.is_headquarters ?? false,
+    mustChangePassword: Boolean(apiUser.must_change_password),
+    isPasswordExpired: Boolean(apiUser.is_password_expired),
   };
 }
 
@@ -83,6 +85,7 @@ interface AuthState {
   login: (loginInput: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
   hydrate: () => Promise<void>;
+  markPasswordChanged: () => void;
   clearError: () => void;
 }
 
@@ -143,6 +146,17 @@ export const useAuthStore = create<AuthState>()(
           set({ user: null, isAuthenticated: false, isHydrated: true });
         }
       },
+
+      markPasswordChanged: () =>
+        set((state) => ({
+          user: state.user
+            ? {
+                ...state.user,
+                mustChangePassword: false,
+                isPasswordExpired: false,
+              }
+            : null,
+        })),
 
       clearError: () => set({ error: null }),
     }),

@@ -2,7 +2,7 @@ import { AdminRepososContent } from "@/modules/reposos/AdminRepososContent";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Auditoría de Reposos | SERVICIO MEDICO MERCAL C.A.",
+  title: "Auditoría de Reposos | SERVICIO MEDICO MERCAL",
   description: "Revisión y validación de reposos médicos de empleados",
 };
 

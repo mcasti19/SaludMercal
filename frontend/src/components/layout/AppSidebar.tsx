@@ -125,6 +125,16 @@ export function AppSidebar() {
                 icon: FileBox,
                 exact: false,
               },
+              ...(user?.role === "SUPERADMIN"
+                ? [
+                    {
+                      href: "/usuarios",
+                      label: "Gestión de Usuarios",
+                      icon: ShieldCheck,
+                      exact: false,
+                    },
+                  ]
+                : []),
             ];
 
   const isActive = (item: (typeof navItems)[0]) => {
@@ -143,7 +153,7 @@ export function AppSidebar() {
           {!collapsed && (
             <div className="overflow-hidden">
               <p className="text-slate-900 dark:text-white font-bold text-xs leading-tight">
-                SERVICIO MEDICO MERCAL C.A.
+                SERVICIO MEDICO MERCAL
               </p>
               <p className="text-slate-500 dark:text-slate-400 text-[11px] truncate">
                 Gestión Médica
