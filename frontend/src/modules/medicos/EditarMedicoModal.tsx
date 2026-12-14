@@ -34,13 +34,16 @@ const TURNO_OPTIONS = Object.entries(TURNOS_CONFIG).map(([k, v]) => ({
 
 /** Specialty ids of the doctor with the primary one first. */
 function initialEspecialidadIds(medico: Medico): string[] {
-  const all = medico.especialidadIds?.length
+  const all = (medico.especialidadIds?.length
     ? medico.especialidadIds
-    : [medico.especialidadId];
-  return [
-    medico.especialidadId,
-    ...all.filter((id) => id !== medico.especialidadId),
-  ];
+    : [medico.especialidadId]
+  ).filter(Boolean);
+  return medico.especialidadId
+    ? [
+        medico.especialidadId,
+        ...all.filter((id) => id !== medico.especialidadId),
+      ]
+    : all;
 }
 
 export function EditarMedicoModal({ medico, open, onClose }: Props) {

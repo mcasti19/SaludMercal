@@ -70,7 +70,8 @@ return new class extends Migration
         Schema::create('doctors', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->nullable()->unique()->constrained()->nullOnDelete();
-            $table->foreignId('specialty_id')->constrained()->restrictOnDelete();
+            // Nullable on creation: Logical Security creates the doctor user and Area Supervisor assigns specialties later.
+            $table->foreignId('specialty_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('location_id')->nullable()->constrained()->nullOnDelete();
             $table->string('national_id', 20)->nullable()->unique();
             $table->string('license_number', 50)->nullable()->unique();

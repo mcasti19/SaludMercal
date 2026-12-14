@@ -20,7 +20,7 @@ import {
 import { useEffect, useState } from "react";
 import { EditarMedicoModal } from "./EditarMedicoModal";
 import { useMedicosStore } from "./medicos.store";
-import { NuevoMedicoModal } from "./NuevoMedicoModal";
+import { NuevaEspecialidadModal } from "./NuevaEspecialidadModal";
 
 export function MedicosContent() {
   const {
@@ -33,7 +33,7 @@ export function MedicosContent() {
     isLoading,
     error,
   } = useMedicosStore();
-  const [showNuevo, setShowNuevo] = useState(false);
+  const [showNuevaEspecialidad, setShowNuevaEspecialidad] = useState(false);
   const [medicoToEdit, setMedicoToEdit] = useState<Medico | null>(null);
   const [filtroEsp, setFiltroEsp] = useState<string>("TODAS");
   const [filtroEstado, setFiltroEstado] = useState<
@@ -41,6 +41,8 @@ export function MedicosContent() {
   >("TODOS");
   const [busqueda, setBusqueda] = useState("");
   const role = useAuthStore((s) => s.user?.role);
+  const canCreateSpecialty =
+    role === "SUPERVISOR_AREA" || role === "ADMIN" || role === "SUPERADMIN";
   const canDeleteMedico = role === "SUPERADMIN" || role === "ADMIN";
 
   useEffect(() => {
@@ -102,14 +104,16 @@ export function MedicosContent() {
             activos · {medicosInactivos.length} inactivos
           </p>
         </div>
-        <button
-          id="nuevo-medico-btn"
-          onClick={() => setShowNuevo(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white text-sm font-semibold shadow-lg shadow-blue-500/20 transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          Nuevo Médico
-        </button>
+        {canCreateSpecialty && (
+          <button
+            id="nueva-especialidad-btn"
+            onClick={() => setShowNuevaEspecialidad(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white text-sm font-semibold shadow-lg shadow-blue-500/20 transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            Nueva Especialidad
+          </button>
+        )}
       </div>
 
       {/* Especialidades pills */}
@@ -235,10 +239,13 @@ export function MedicosContent() {
                       Dr. {medico.nombre} {medico.apellido}
                     </p>
                     <p className="text-blue-500 dark:text-blue-400 text-xs mt-0.5">
-                      {(medico.especialidadesNombres?.length
-                        ? medico.especialidadesNombres
-                        : [medico.especialidadNombre]
-                      ).join(" · ")}
+                      {medico.especialidadesNombres?.length
+                        ? medico.especialidadesNombres.join(" · ")
+                        : medico.especialidadNombre || (
+                            <span className="text-amber-600 dark:text-amber-400 font-medium">
+                              Pendiente de especialidades
+                            </span>
+                          )}
                     </p>
                     {medico.cedula && (
                       <p className="text-slate-400 dark:text-slate-500 text-xs">
@@ -329,13 +336,16 @@ export function MedicosContent() {
           <UserCircle2 className="w-10 h-10 mx-auto mb-3 opacity-40" />
           <p className="font-medium">No se encontraron médicos</p>
           <p className="text-sm mt-1">
-            Intente con otros filtros o registre un nuevo médico
+            Los médicos se dan de alta en Gestión de Usuarios (rol Médico) y se configuran aquí
           </p>
         </div>
       )}
 
       {/* Modales */}
-      <NuevoMedicoModal open={showNuevo} onClose={() => setShowNuevo(false)} />
+      <NuevaEspecialidadModal
+        open={showNuevaEspecialidad}
+        onClose={() => setShowNuevaEspecialidad(false)}
+      />
       {medicoToEdit && (
         <EditarMedicoModal
           medico={medicoToEdit}

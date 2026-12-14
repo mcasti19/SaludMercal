@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\UserRole;
+use App\Models\Doctor;
 use App\Models\Location;
 use App\Models\Patient;
 use App\Models\User;
@@ -104,5 +105,34 @@ class UserDirectoryTest extends TestCase
 
         $this->postJson('/api/v1/users', ['name' => 'Manual', 'email' => 'manual@mercal.gob.ve', 'role' => 'employee', 'password' => '123'])
             ->assertUnprocessable()->assertJsonValidationErrors('password');
+    }
+
+    public function test_doctor_user_appears_in_doctors_module_for_area_supervisor_to_configure(): void
+    {
+        $this->actAsSecurity();
+        $userId = $this->postJson('/api/v1/users', [
+            'national_id' => 'V-8702440',
+            'email' => 'dr.medina@mercal.gob.ve',
+            'role' => UserRole::Doctor->value,
+        ])->assertCreated()->json('data.id');
+
+        $doctor = Doctor::withoutGlobalScopes()->where('user_id', $userId)->firstOrFail();
+        $this->assertNull($doctor->specialty_id);
+        $this->assertSame('V-8702440', $doctor->national_id);
+
+        $supervisor = User::factory()->role(UserRole::AreaSupervisor)->create(['location_id' => $this->central->id]);
+        Sanctum::actingAs($supervisor, [UserRole::AreaSupervisor->value]);
+
+        $specialtyId = $this->postJson('/api/v1/specialties', [
+            'name' => 'Cardiología',
+            'description' => 'Evaluación cardiovascular',
+            'requires_appointment' => true,
+            'requires_referral' => true,
+        ])->assertCreated()->json('data.id');
+
+        $this->putJson("/api/v1/doctors/{$doctor->id}", [
+            'specialty_ids' => [$specialtyId],
+            'schedules' => [['day_of_week' => 1, 'start_time' => '08:00', 'end_time' => '12:00']],
+        ])->assertOk()->assertJsonPath('data.specialty_id', $specialtyId);
     }
 }

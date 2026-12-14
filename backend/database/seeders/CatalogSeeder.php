@@ -17,24 +17,15 @@ class CatalogSeeder extends Seeder
     {
         $specialties = [
             'Medicina General' => 'Consulta general y preventiva para los trabajadores de Mercal',
-            'Cardiología' => 'Enfermedades del corazón y sistema cardiovascular',
-            'Pediatría' => 'Atención médica integral infantil para hijos de trabajadores',
-            'Ginecología' => 'Salud femenina, reproductiva y control prenatal',
-            'Traumatología' => 'Lesiones del sistema musculoesquelético y salud ocupacional',
-            'Odontología' => 'Salud bucal, profilaxis y odontología preventiva',
-            'Nutrición' => 'Orientación nutricional, dietética y control metabólico',
-            'Laboratorio' => 'Exámenes de laboratorio clínico: hematología, química sanguínea, uroanálisis y otros',
-            'Imagenología' => 'Estudios por imágenes: radiografía, ecografía, tomografía y resonancia',
         ];
 
         foreach ($specialties as $name => $description) {
-            $isWalkIn = in_array($name, ['Medicina General', 'Pediatría'], true);
             Specialty::updateOrCreate(
                 ['name' => $name],
                 [
                     'description' => $description,
-                    'requires_referral' => ! $isWalkIn,
-                    'requires_appointment' => ! $isWalkIn,
+                    'requires_referral' => false,
+                    'requires_appointment' => false,
                     'is_active' => true,
                 ]
             );

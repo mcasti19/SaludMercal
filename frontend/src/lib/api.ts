@@ -193,8 +193,8 @@ export interface ApiDoctorSchedule {
 export interface ApiDoctor {
   id: number;
   user_id?: number | null;
-  specialty_id: number;
-  specialty?: ApiCatalogItem;
+  specialty_id: number | null;
+  specialty?: ApiCatalogItem | null;
   specialty_ids?: number[];
   specialties?: ApiCatalogItem[];
   location_id?: number | null;
@@ -380,6 +380,20 @@ export async function apiGetSpecialties(): Promise<ApiCatalogItem[]> {
   const res = await apiFetch<{ data: ApiCatalogItem[] }>(
     "/v1/specialties?per_page=100",
   );
+  return res.data;
+}
+
+export async function apiCreateSpecialty(payload: {
+  name: string;
+  description?: string | null;
+  requires_referral?: boolean;
+  requires_appointment?: boolean;
+  is_active?: boolean;
+}): Promise<ApiCatalogItem> {
+  const res = await apiFetch<{ data: ApiCatalogItem }>("/v1/specialties", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
   return res.data;
 }
 

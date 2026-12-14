@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\UserRole;
 use App\Models\AuditLog;
+use App\Models\Doctor;
 use App\Models\Location;
 use App\Models\Patient;
 use App\Models\User;
@@ -84,9 +85,50 @@ class UserDirectoryService
         return DB::transaction(function () use ($data, $record, $result): User {
             $user = User::create($data);
             $this->linkPatient($user, $record, $result['location'] ?? null);
+            if ($user->role === UserRole::Doctor) {
+                self::ensureDoctorProfile($user, $record->firstName, $record->lastName);
+            }
 
             return $user;
         });
+    }
+
+    /** Creates or links the Doctor profile when an account has the doctor role (specialties added later). */
+    public static function ensureDoctorProfile(User $user, ?string $firstName = null, ?string $lastName = null): void
+    {
+        if ($user->role !== UserRole::Doctor) {
+            return;
+        }
+
+        $existing = Doctor::withoutGlobalScopes()->where('user_id', $user->id)->first()
+            ?? ($user->national_id ? Doctor::withoutGlobalScopes()->where('national_id', $user->national_id)->first() : null);
+
+        if ($existing) {
+            if ($existing->user_id === null) {
+                $existing->update(['user_id' => $user->id]);
+            }
+
+            return;
+        }
+
+        if ($firstName === null || $lastName === null) {
+            $parts = preg_split('/\s+/', trim($user->name), 2) ?: [$user->name];
+            $firstName ??= $parts[0] ?? $user->name;
+            $lastName ??= $parts[1] ?? $firstName;
+        }
+
+        $doctor = new Doctor([
+            'user_id' => $user->id,
+            'national_id' => $user->national_id,
+            'first_name' => mb_substr($firstName, 0, 100),
+            'last_name' => mb_substr($lastName, 0, 100),
+            'email' => $user->email,
+            'location_id' => $user->location_id,
+            'specialty_id' => null,
+            'is_active' => (bool) $user->is_active,
+        ]);
+        $doctor->keepLocation = true;
+        $doctor->save();
     }
 
     /** Initial password: the national ID digits (exception to the policy, forced to change on first login). */

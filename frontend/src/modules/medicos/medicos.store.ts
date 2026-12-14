@@ -5,6 +5,7 @@ import { Medico, Especialidad } from "@/types";
 import {
   apiGetDoctors,
   apiGetSpecialties,
+  apiCreateSpecialty,
   apiCreateDoctor,
   apiUpdateDoctor,
   apiDeleteDoctor,
@@ -26,7 +27,7 @@ export function mapApiDoctor(d: ApiDoctor): Medico {
     cedula: d.national_id ?? undefined,
     nombre: d.first_name,
     apellido: d.last_name,
-    especialidadId: String(d.specialty_id),
+    especialidadId: d.specialty_id ? String(d.specialty_id) : "",
     especialidadNombre: d.specialty?.name ?? "",
     especialidadIds: (d.specialties ?? (d.specialty ? [d.specialty] : [])).map((s) => String(s.id)),
     especialidadesNombres: (d.specialties ?? (d.specialty ? [d.specialty] : [])).map((s) => s.name),
@@ -64,6 +65,12 @@ interface MedicosState {
   error: string | null;
   fetchMedicos: () => Promise<void>;
   fetchEspecialidades: () => Promise<void>;
+  addEspecialidad: (data: {
+    nombre: string;
+    descripcion?: string;
+    requiereReferencia?: boolean;
+    requiereCita?: boolean;
+  }) => Promise<boolean>;
   addMedico: (medico: Omit<Medico, "id" | "creadoEn">) => Promise<boolean>;
   updateMedico: (id: string, data: Partial<Omit<Medico, "id">>) => Promise<boolean>;
   toggleActivo: (id: string) => Promise<boolean>;
@@ -82,6 +89,30 @@ export const useMedicosStore = create<MedicosState>()((set, get) => ({
       set({ especialidades: apiSpecialties.map(mapApiSpecialty) });
     } catch {
       // Ignorar fallo de red puntual
+    }
+  },
+
+  addEspecialidad: async (data) => {
+    set({ error: null });
+    try {
+      const created = await apiCreateSpecialty({
+        name: data.nombre,
+        description: data.descripcion || null,
+        requires_referral: data.requiereReferencia ?? true,
+        requires_appointment: data.requiereCita ?? true,
+        is_active: true,
+      });
+      set((state) => ({
+        especialidades: [...state.especialidades, mapApiSpecialty(created)].sort(
+          (a, b) => a.nombre.localeCompare(b.nombre),
+        ),
+      }));
+      return true;
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Error al crear especialidad";
+      set({ error: message });
+      return false;
     }
   },
 

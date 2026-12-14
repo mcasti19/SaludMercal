@@ -6,6 +6,7 @@ use App\Models\Department;
 use App\Models\Location;
 use App\Models\Specialty;
 use App\Policies\CatalogPolicy;
+use App\Policies\SpecialtyPolicy;
 use App\Services\EmployeeDirectory\CentralEmployeeDirectory;
 use App\Services\EmployeeDirectory\EmployeeDirectory;
 use App\Services\EmployeeDirectory\LocalEmployeeDirectory;
@@ -30,9 +31,11 @@ class AppServiceProvider extends ServiceProvider
         // Surface N+1 queries during development and testing.
         Model::preventLazyLoading(! $this->app->isProduction());
 
-        foreach ([Department::class, Location::class, Specialty::class] as $model) {
+        foreach ([Department::class, Location::class] as $model) {
             Gate::policy($model, CatalogPolicy::class);
         }
+
+        Gate::policy(Specialty::class, SpecialtyPolicy::class);
 
         $this->configureRateLimiting();
     }

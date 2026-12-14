@@ -77,6 +77,9 @@ class UserController extends Controller
 
         // With a national ID the account is created from the corporate directory (identity + initial password).
         $user = empty($data['national_id']) ? User::create($data) : $this->directoryAccounts->create($data);
+        if (empty($data['national_id'])) {
+            UserDirectoryService::ensureDoctorProfile($user);
+        }
         $user->loadMissing(['location', 'patient.department']);
 
         return (new UserResource($user))
@@ -113,6 +116,7 @@ class UserController extends Controller
         }
 
         $user->update($data);
+        UserDirectoryService::ensureDoctorProfile($user);
 
         // A deactivated account loses every active session immediately.
         if (! $user->is_active) {
