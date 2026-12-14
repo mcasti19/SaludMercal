@@ -35,8 +35,8 @@ export default function LoginPage() {
 
   const requiresPasswordChange = Boolean(
     isAuthenticated &&
-      user &&
-      (user.mustChangePassword || user.isPasswordExpired),
+    user &&
+    (user.mustChangePassword || user.isPasswordExpired),
   );
 
   useEffect(() => {
@@ -48,6 +48,7 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -55,7 +56,11 @@ export default function LoginPage() {
   });
 
   const onSubmit = async (data: LoginFormValues) => {
-    const success = await login(data.login, data.password);
+    const rawLogin = data.login.trim().toLowerCase();
+    const loginIdentifier = rawLogin.includes("@")
+      ? rawLogin
+      : `${rawLogin}@mercal.gob.ve`;
+    const success = await login(loginIdentifier, data.password);
     if (success) {
       const loggedUser = useAuthStore.getState().user;
       if (
@@ -88,8 +93,8 @@ export default function LoginPage() {
           className="object-cover object-center"
         />
 
-        {/* Overlay degradado azul pastel suave */}
-        <div className="absolute inset-0 bg-linear-to-br from-sky-100/95 via-blue-50/90 to-cyan-50/90" />
+        {/* Overlay degradado azul cielo con contraste sobre la imagen */}
+        <div className="absolute inset-0 bg-linear-to-br from-indigo-800/95 via-indigo-600/75 to-indigo-500/90" />
 
         {/* Blobs decorativos */}
         <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-sky-300/25 blur-3xl pointer-events-none" />
@@ -103,10 +108,10 @@ export default function LoginPage() {
               <MercalLogo size={144} priority className="w-full h-full" />
             </div>
             <div>
-              <span className="text-slate-900 font-bold text-2xl xl:text-3xl tracking-tight leading-none block">
+              <span className="text-sky-100 font-bold text-2xl xl:text-3xl tracking-tight leading-none block">
                 SERVICIO MEDICO MERCAL
               </span>
-              <p className="text-sky-700 text-lg font-medium leading-none mt-1.5">
+              <p className="text-sky-300 text-lg font-medium leading-none mt-1.5">
                 Sistema de Gestión de Salud
               </p>
             </div>
@@ -117,17 +122,17 @@ export default function LoginPage() {
             <div className="space-y-4">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-sky-500/10 border border-sky-300/60 backdrop-blur-sm">
                 <Activity className="w-3.5 h-3.5 text-sky-600" />
-                <span className="text-sky-700 text-xs font-medium tracking-wide uppercase">
+                <span className="text-sky-300 text-xs font-medium tracking-wide uppercase">
                   Plataforma Oficial Mercal
                 </span>
               </div>
-              <h1 className="text-4xl xl:text-5xl font-bold text-slate-900 leading-tight tracking-tight">
+              <h1 className="text-4xl xl:text-5xl font-bold text-sky-100 leading-tight tracking-tight">
                 Tu salud,{" "}
-                <span className="text-transparent bg-clip-text bg-linear-to-r from-sky-600 to-blue-600">
+                <span className="text-transparent bg-clip-text bg-linear-to-r from-sky-200 to-blue-200">
                   nuestra misión
                 </span>
               </h1>
-              <p className="text-slate-600 text-lg leading-relaxed max-w-md">
+              <p className="text-sky-100 text-lg leading-relaxed max-w-md">
                 Gestionamos tus citas médicas con tecnología al servicio del
                 bienestar de toda la FAMILIA MERCAL.
               </p>
@@ -165,7 +170,7 @@ export default function LoginPage() {
                 </div>
               ))}
             </div>
-            <p className="text-slate-600 text-sm">
+            <p className="text-sky-300 text-sm">
               Miles de familias atendidas cada día
             </p>
           </div>
@@ -219,14 +224,20 @@ export default function LoginPage() {
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="login-input"
-                  className="text-xs font-semibold uppercase tracking-wider text-slate-600"
+                  className="text-xs font-semibold uppercase tracking-wider text-slate-700"
                 >
-                  Usuario o Correo
+                  Usuario Institucional
                 </label>
               </div>
 
-              <div className="relative group">
-                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-sky-600 transition-colors duration-200 pointer-events-none">
+              <div
+                className={`flex items-center rounded-xl bg-white border overflow-hidden transition-all duration-200 ${
+                  errors.login
+                    ? "border-red-400 focus-within:border-red-500 focus-within:ring-4 focus-within:ring-red-500/10"
+                    : "border-slate-300 hover:border-slate-400 focus-within:border-sky-500 focus-within:ring-4 focus-within:ring-sky-500/10"
+                }`}
+              >
+                <div className="pl-3.5 text-slate-500 pointer-events-none shrink-0">
                   <User className="w-4 h-4" />
                 </div>
 
@@ -234,24 +245,31 @@ export default function LoginPage() {
                   id="login-input"
                   type="text"
                   autoComplete="username"
-                  placeholder="ej. usuario o nombre@mercal.gob.ve"
+                  placeholder="ej. jmedina"
                   aria-invalid={!!errors.login}
                   aria-describedby={errors.login ? "login-error" : undefined}
                   {...register("login", {
-                    onChange: () => clearError(),
+                    onChange: (e) => {
+                      clearError();
+                      const val = e.target.value;
+                      if (/@mercal\.gob\.ve/i.test(val)) {
+                        setValue(
+                          "login",
+                          val
+                            .replace(/@mercal\.gob\.ve.*/i, "")
+                            .trim()
+                            .toLowerCase(),
+                          { shouldValidate: true },
+                        );
+                      }
+                    },
                   })}
-                  className={`w-full pl-10 pr-4 py-3.5 rounded-xl bg-slate-50 border text-slate-900 placeholder:text-slate-400 text-sm transition-all duration-200 focus:outline-none ${
-                    errors.login
-                      ? "border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
-                      : "border-slate-200 hover:border-slate-300 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10"
-                  }`}
+                  className="flex-1 min-w-0 px-3 py-3.5 bg-white text-slate-900 placeholder:text-slate-400 text-sm font-medium focus:outline-none [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_#ffffff] [&:-webkit-autofill]:[-webkit-text-fill-color:#0f172a] [&:-webkit-autofill]:caret-slate-900"
                 />
 
-                {errors.login && (
-                  <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-red-400 pointer-events-none">
-                    <AlertCircle className="w-4 h-4" />
-                  </div>
-                )}
+                <span className="px-3.5 py-3.5 bg-sky-50/90 border-l border-slate-200 text-sky-700 text-sm font-semibold select-none shrink-0">
+                  @mercal.gob.ve
+                </span>
               </div>
 
               {errors.login && (
@@ -292,10 +310,10 @@ export default function LoginPage() {
                   {...register("password", {
                     onChange: () => clearError(),
                   })}
-                  className={`w-full pl-10 pr-12 py-3.5 rounded-xl bg-slate-50 border text-slate-900 placeholder:text-slate-400 text-sm transition-all duration-200 focus:outline-none ${
+                  className={`w-full pl-10 pr-12 py-3.5 rounded-xl bg-white border text-slate-900 placeholder:text-slate-400 text-sm font-medium transition-all duration-200 focus:outline-none [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_#ffffff] [&:-webkit-autofill]:[-webkit-text-fill-color:#0f172a] [&:-webkit-autofill]:caret-slate-900 ${
                     errors.password
                       ? "border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
-                      : "border-slate-200 hover:border-slate-300 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10"
+                      : "border-slate-300 hover:border-slate-400 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10"
                   }`}
                 />
 
@@ -347,9 +365,9 @@ export default function LoginPage() {
           {/* Badge Informativo */}
           <div className="mt-8 p-3.5 rounded-xl bg-sky-50/80 border border-sky-100">
             <p className="text-slate-600 text-xs text-center leading-relaxed">
-              🔒 Utiliza tu usuario o correo{" "}
-              <span className="text-sky-700 font-medium">@mercal.gob.ve</span>{" "}
-              registrado.
+              🔒 Ingresa solo tu usuario; el dominio{" "}
+              <span className="text-sky-700 font-semibold">@mercal.gob.ve</span>{" "}
+              se agrega automáticamente.
             </p>
           </div>
 
