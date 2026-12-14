@@ -156,7 +156,8 @@ export interface ApiPatient {
   first_name: string;
   last_name: string;
   full_name?: string;
-  birth_date: string;
+  short_name?: string;
+  birth_date: string | null;
   gender?: string | null;
   phone?: string | null;
   email?: string | null;
@@ -175,6 +176,7 @@ export interface ApiPatient {
   /** `directory` = identity data owned by the corporate employee directory (read-only). */
   source?: "directory" | "manual";
   employment_active?: boolean | null;
+  locked_fields?: string[];
   directory_synced_at?: string | null;
   created_at?: string;
   beneficiaries?: ApiBeneficiary[];
@@ -420,7 +422,7 @@ export async function apiCreatePatient(payload: {
   national_id: string;
   first_name: string;
   last_name: string;
-  birth_date: string;
+  birth_date?: string | null;
   gender?: string | null;
   phone?: string | null;
   email?: string | null;
@@ -1062,9 +1064,41 @@ export async function apiCloseEmergencyAccess(): Promise<EmergencyAccessStatus> 
 
 // ─── Users & IAM Management ──────────────────────────────────────────────────
 
+export type UserDirectoryLookupStatus = "available" | "inactive" | "has_account";
+
+export interface UserDirectoryLookupResult {
+  status: UserDirectoryLookupStatus;
+  message: string;
+  employee: {
+    national_id: string;
+    first_name: string;
+    last_name: string;
+    full_name: string;
+    short_name: string;
+    email: string | null;
+    job_title: string | null;
+    department: string | null;
+    dependence: string | null;
+    is_active: boolean;
+    suggested_location: { id: number; name: string } | null;
+  } | null;
+  user: { id: number; username: string; role: string } | null;
+}
+
+export async function apiLookupEmployeeForUser(
+  nationalId: string,
+): Promise<UserDirectoryLookupResult> {
+  const res = await apiFetch<{ data: UserDirectoryLookupResult }>("/v1/users/directory-lookup", {
+    method: "POST",
+    body: JSON.stringify({ national_id: nationalId }),
+  });
+  return res.data;
+}
+
 export interface CreateUserData {
-  name: string;
-  username: string;
+  national_id?: string;
+  name?: string;
+  username?: string;
   email: string;
   role: string;
   location_id?: number | null;

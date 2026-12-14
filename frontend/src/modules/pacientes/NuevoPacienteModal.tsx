@@ -92,7 +92,7 @@ export function NuevoPacienteModal({
           cargo: paciente.cargo ?? "",
           telefono: paciente.telefono,
           email: paciente.email,
-          fechaNacimiento: paciente.fechaNacimiento,
+          fechaNacimiento: paciente.fechaNacimiento ?? "",
           estado: paciente.estado,
           grupoSanguineo: paciente.grupoSanguineo ?? "",
           alergias: paciente.alergias ?? "",
@@ -108,7 +108,9 @@ export function NuevoPacienteModal({
 
   const watchBloodType = watch("grupoSanguineo");
   // Identity data imported from the employee directory cannot be edited by hand.
-  const locked = paciente?.fuente === "directory";
+  const isFieldLocked = (field: string) =>
+    Boolean(paciente?.fuente === "directory" && (!paciente.lockedFields || paciente.lockedFields.includes(field)));
+  const locked = isFieldLocked("first_name");
 
   const calculateAgeYears = (isoDate: string): number | null => {
     const parts = isoDate.split("-").map(Number);
@@ -367,13 +369,13 @@ export function NuevoPacienteModal({
               {/* Fecha de Nacimiento */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Fecha de Nacimiento <span className="text-red-400">*</span>
+                  Fecha de Nacimiento
                 </label>
                 <input
                   id="paciente-fechanacimiento-input"
                   type="date"
                   {...register("fechaNacimiento")}
-                  readOnly={locked}
+                  readOnly={isFieldLocked("birth_date")}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-cyan-500/80 focus:ring-2 focus:ring-cyan-500/20 transition-all"
                 />
                 {errors.fechaNacimiento && (

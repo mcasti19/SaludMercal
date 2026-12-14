@@ -5,15 +5,20 @@ import {
   ApiUser,
   CreateUserData,
   UpdateUserData,
+  UserDirectoryLookupResult,
+  apiLookupEmployeeForUser,
 } from "@/lib/api";
 import { useAuthStore } from "@/modules/auth/auth.store";
 import {
   AlertCircle,
   CalendarDays,
+  CheckCircle2,
   Clock,
   KeyRound,
+  Search,
   ShieldCheck,
   Sparkles,
+  UserCheck,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -40,8 +45,17 @@ export function UsuarioModal({
   const isLogicalSecurity = currentUser?.role === "SEGURIDAD_LOGICA";
   const hasNationalScope = isSuperAdmin || isLogicalSecurity;
 
+  const [lookupMode, setLookupMode] = useState<"directory" | "manual">("directory");
+  const [cedulaQuery, setCedulaQuery] = useState("");
+  const [searchingDirectory, setSearchingDirectory] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lookupResult, setLookupResult] =
+    useState<UserDirectoryLookupResult | null>(null);
+
+  const [nationalId, setNationalId] = useState("");
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
+  const [usernameEdited, setUsernameEdited] = useState(false);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("employee");
   const [locationId, setLocationId] = useState<string>("");
@@ -58,8 +72,11 @@ export function UsuarioModal({
 
   useEffect(() => {
     if (userToEdit) {
+      setLookupMode("manual");
+      setNationalId(userToEdit.national_id ?? "");
       setName(userToEdit.name);
       setUsername(userToEdit.username);
+      setUsernameEdited(true);
       setEmail(userToEdit.email);
       setRole(userToEdit.role);
       setLocationId(
@@ -75,11 +92,16 @@ export function UsuarioModal({
       setMustChangePassword(userToEdit.must_change_password);
       setIsActive(userToEdit.is_active);
     } else {
+      setLookupMode("directory");
+      setCedulaQuery("");
+      setLookupError(null);
+      setLookupResult(null);
+      setNationalId("");
       setName("");
       setUsername("");
+      setUsernameEdited(false);
       setEmail("");
       setRole("employee");
-      // Default location to current user's location if not national scope
       setLocationId(
         currentUser?.locationId ? String(currentUser.locationId) : "",
       );
@@ -94,11 +116,64 @@ export function UsuarioModal({
 
   if (!isOpen) return null;
 
+  const isFromDirectory =
+    !userToEdit &&
+    lookupMode === "directory" &&
+    lookupResult?.status === "available" &&
+    Boolean(nationalId);
+
+  const handleDirectorySearch = async () => {
+    const clean = cedulaQuery.trim();
+    if (!clean) return;
+
+    setSearchingDirectory(true);
+    setLookupError(null);
+    setLookupResult(null);
+
+    try {
+      const res = await apiLookupEmployeeForUser(clean);
+      setLookupResult(res);
+
+      if (res.status === "available" && res.employee) {
+        setNationalId(res.employee.national_id);
+        setName(res.employee.full_name);
+        if (res.employee.email) {
+          setEmail(res.employee.email);
+          if (!usernameEdited && res.employee.email.includes("@")) {
+            setUsername(res.employee.email.split("@")[0].toLowerCase());
+          }
+        }
+        if (hasNationalScope && res.employee.suggested_location) {
+          setLocationId(String(res.employee.suggested_location.id));
+        }
+        setMustChangePassword(true);
+      }
+    } catch (err) {
+      setLookupError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo consultar el directorio de empleados.",
+      );
+    } finally {
+      setSearchingDirectory(false);
+    }
+  };
+
+  const handleEmailChange = (value: string) => {
+    const normalized = value.toLowerCase().trim();
+    setEmail(normalized);
+    if (!userToEdit && !usernameEdited) {
+      const local = normalized.includes("@")
+        ? normalized.split("@")[0]
+        : normalized;
+      setUsername(local);
+    }
+  };
+
   const generateSecurePassword = () => {
     const charset =
       "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*";
     let gen = "";
-    // Ensure at least one uppercase, lowercase, number, symbol
     gen += "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)];
     gen += "abcdefghijkmnopqrstuvwxyz"[Math.floor(Math.random() * 24)];
     gen += "23456789"[Math.floor(Math.random() * 8)];
@@ -113,33 +188,56 @@ export function UsuarioModal({
     e.preventDefault();
     setFormError(null);
 
+    if (!userToEdit && lookupMode === "directory" && !isFromDirectory) {
+      setFormError(
+        "Busque primero un empleado activo en la nómina o cambie a registro manual.",
+      );
+      return;
+    }
+
     if (!name.trim() || !username.trim() || !email.trim()) {
       setFormError("Por favor complete los campos obligatorios.");
       return;
     }
 
-    if (!userToEdit && !password.trim()) {
-      setFormError("Debe asignar una contraseña inicial para la nueva cuenta.");
-      return;
-    }
-
-    if (password && password.length < 8) {
+    if (!userToEdit && !isFromDirectory) {
+      if (!password.trim()) {
+        setFormError("Debe asignar una contraseña inicial para la nueva cuenta.");
+        return;
+      }
+      if (password.length < 8) {
+        setFormError("La contraseña debe tener un mínimo de 8 caracteres.");
+        return;
+      }
+    } else if (userToEdit && password && password.length < 8) {
       setFormError("La contraseña debe tener un mínimo de 8 caracteres.");
       return;
     }
 
-    const payload: CreateUserData | UpdateUserData = {
-      name: name.trim(),
-      username: username.trim(),
-      email: email.trim(),
-      role,
-      location_id: locationId ? Number(locationId) : null,
-      password_expiration_months: passwordExpirationMonths,
-      session_timeout_minutes: sessionTimeoutMinutes,
-      must_change_password: mustChangePassword,
-      is_active: isActive,
-      ...(password.trim() ? { password: password.trim() } : {}),
-    };
+    const payload: CreateUserData | UpdateUserData = isFromDirectory
+      ? {
+          national_id: nationalId,
+          username: username.trim(),
+          email: email.trim(),
+          role,
+          location_id: locationId ? Number(locationId) : null,
+          password_expiration_months: passwordExpirationMonths,
+          session_timeout_minutes: sessionTimeoutMinutes,
+          must_change_password: true,
+          is_active: isActive,
+        }
+      : {
+          name: name.trim(),
+          username: username.trim(),
+          email: email.trim(),
+          role,
+          location_id: locationId ? Number(locationId) : null,
+          password_expiration_months: passwordExpirationMonths,
+          session_timeout_minutes: sessionTimeoutMinutes,
+          must_change_password: mustChangePassword,
+          is_active: isActive,
+          ...(password.trim() ? { password: password.trim() } : {}),
+        };
 
     const ok = await onSave(payload);
     if (ok) {
@@ -165,7 +263,7 @@ export function UsuarioModal({
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {userToEdit
                   ? `Configuración de acceso para ${userToEdit.username}`
-                  : "Crear una nueva cuenta con políticas de seguridad"}
+                  : "Vincular empleado desde la nómina corporativa o crear cuenta manual"}
               </p>
             </div>
           </div>
@@ -189,6 +287,107 @@ export function UsuarioModal({
             </div>
           )}
 
+          {/* Búsqueda en Directorio (solo en creación) */}
+          {!userToEdit && (
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
+                  <UserCheck className="w-4 h-4 text-blue-500" />
+                  <span>Origen del Empleado</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = lookupMode === "directory" ? "manual" : "directory";
+                    setLookupMode(next);
+                    if (next === "manual") {
+                      setNationalId("");
+                      setLookupResult(null);
+                      setLookupError(null);
+                    }
+                  }}
+                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                >
+                  {lookupMode === "directory"
+                    ? "Crear cuenta manual sin nómina"
+                    : "Volver a buscar por cédula"}
+                </button>
+              </div>
+
+              {lookupMode === "directory" && (
+                <>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={cedulaQuery}
+                      onChange={(e) => setCedulaQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleDirectorySearch();
+                        }
+                      }}
+                      placeholder="Cédula (ej. 8702440 o V-8702440 / E-81777888)"
+                      className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-sm font-mono focus:outline-hidden focus:ring-2 focus:ring-blue-500/30"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleDirectorySearch}
+                      disabled={searchingDirectory || !cedulaQuery.trim()}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium disabled:opacity-50"
+                    >
+                      <Search className="w-4 h-4" />
+                      <span>{searchingDirectory ? "Buscando..." : "Buscar"}</span>
+                    </button>
+                  </div>
+
+                  {lookupError && (
+                    <p className="text-xs text-red-500">{lookupError}</p>
+                  )}
+
+                  {lookupResult?.status === "has_account" && (
+                    <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300">
+                      Este empleado ya posee una cuenta registrada (
+                      <strong>@{lookupResult.user?.username}</strong>).
+                    </div>
+                  )}
+
+                  {lookupResult?.status === "inactive" && (
+                    <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400">
+                      El empleado figura como <strong>inactivo</strong> en la
+                      nómina corporativa y no puede recibir acceso.
+                    </div>
+                  )}
+
+                  {lookupResult?.status === "available" &&
+                    lookupResult.employee && (
+                      <div className="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-300">
+                        <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div className="space-y-0.5">
+                          <p className="font-semibold">
+                            {lookupResult.employee.full_name} ({lookupResult.employee.national_id})
+                          </p>
+                          <p className="text-[11px] opacity-90">
+                            {lookupResult.employee.job_title ?? "Sin cargo"}{" "}
+                            {lookupResult.employee.department
+                              ? `• ${lookupResult.employee.department}`
+                              : ""}
+                          </p>
+                          {lookupResult.employee.dependence && (
+                            <p className="text-[11px] opacity-90">
+                              Dependencia: {lookupResult.employee.dependence}
+                              {!lookupResult.employee.suggested_location &&
+                                " (sin sede mapeada: selecciónela manualmente)"}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                </>
+              )}
+            </div>
+          )}
+
           {/* Datos Personales */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5 md:col-span-2">
@@ -199,7 +398,24 @@ export function UsuarioModal({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                readOnly={isFromDirectory}
                 placeholder="Ej. Ing. Carlos Alvarado"
+                required
+                className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 ${
+                  isFromDirectory ? "opacity-75 cursor-not-allowed" : ""
+                }`}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Correo Electrónico Institucional *
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => handleEmailChange(e.target.value)}
+                placeholder="calvarado@mercal.gob.ve"
                 required
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/30"
               />
@@ -212,24 +428,11 @@ export function UsuarioModal({
               <input
                 type="text"
                 value={username}
-                onChange={(e) =>
-                  setUsername(e.target.value.toLowerCase().trim())
-                }
-                placeholder="Ej. calvarado o carlos.alvarado"
-                required
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/30"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Correo Electrónico Institucional *
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value.toLowerCase().trim())}
-                placeholder="calvarado@mercal.gob.ve"
+                onChange={(e) => {
+                  setUsernameEdited(true);
+                  setUsername(e.target.value.toLowerCase().trim());
+                }}
+                placeholder="Se sugiere desde el correo"
                 required
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500/30"
               />
@@ -358,46 +561,61 @@ export function UsuarioModal({
           </div>
 
           {/* Contraseña Inicial / Cambio */}
-          <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5 text-slate-500" />
-                <span>
-                  {userToEdit
-                    ? "Nueva Contraseña (Dejar en blanco para mantener la actual)"
-                    : "Contraseña Temporal Inicial *"}
-                </span>
-              </label>
-              <button
-                type="button"
-                onClick={generateSecurePassword}
-                className="flex items-center gap-1 text-xs text-blue-500 hover:text-blue-600 font-medium"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Generar Segura</span>
-              </button>
+          {isFromDirectory ? (
+            <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-700 dark:text-blue-300 flex items-start gap-2.5">
+              <KeyRound className="w-4 h-4 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">
+                  Contraseña inicial predeterminada: cédula del empleado (solo dígitos)
+                </p>
+                <p className="text-[11px] opacity-90 mt-0.5">
+                  El sistema exigirá cambiarla por una contraseña segura (mínimo 8 caracteres, mayúsculas, minúsculas y números) en el primer inicio de sesión.
+                </p>
+              </div>
             </div>
-            <input
-              type="text"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={
-                userToEdit
-                  ? "•••••••••••• (sin cambios)"
-                  : "Mínimo 8 caracteres, mayúsculas y números"
-              }
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-sm font-mono focus:outline-hidden focus:ring-2 focus:ring-blue-500/30"
-            />
-          </div>
+          ) : (
+            <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+                  <span>
+                    {userToEdit
+                      ? "Nueva Contraseña (Dejar en blanco para mantener la actual)"
+                      : "Contraseña Temporal Inicial *"}
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  onClick={generateSecurePassword}
+                  className="flex items-center gap-1 text-xs text-blue-500 hover:text-blue-600 font-medium"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Generar Segura</span>
+                </button>
+              </div>
+              <input
+                type="text"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={
+                  userToEdit
+                    ? "•••••••••••• (sin cambios)"
+                    : "Mínimo 8 caracteres, mayúsculas y números"
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-sm font-mono focus:outline-hidden focus:ring-2 focus:ring-blue-500/30"
+              />
+            </div>
+          )}
 
           {/* Checkboxes de Control */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
             <label className="flex items-start gap-2.5 cursor-pointer">
               <input
                 type="checkbox"
-                checked={mustChangePassword}
+                checked={isFromDirectory ? true : mustChangePassword}
+                disabled={isFromDirectory}
                 onChange={(e) => setMustChangePassword(e.target.checked)}
-                className="mt-0.5 rounded-md border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4"
+                className="mt-0.5 rounded-md border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4 disabled:opacity-60"
               />
               <span className="text-xs text-slate-700 dark:text-slate-300 leading-tight">
                 <strong>Exigir cambio de contraseña</strong> en el próximo

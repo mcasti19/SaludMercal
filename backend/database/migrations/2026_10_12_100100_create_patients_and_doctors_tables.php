@@ -14,7 +14,7 @@ return new class extends Migration
             $table->string('national_id', 20)->unique();
             $table->string('first_name', 100);
             $table->string('last_name', 100);
-            $table->date('birth_date');
+            $table->date('birth_date')->nullable(); // the corporate view does not provide it: completed locally
             $table->string('gender', 10)->nullable();
             $table->string('phone', 30)->nullable();
             $table->string('email')->nullable();

@@ -22,6 +22,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'name',
+        'national_id',
         'username',
         'email',
         'role',
@@ -232,8 +233,8 @@ class User extends Authenticatable
      */
     public function scopeVisibleTo(Builder $query, User $viewer): Builder
     {
-        // The developer account is only visible to itself and to logical security (OTIC).
-        if (! $viewer->isLogicalSecurity()) {
+        // The developer account is only visible to itself, SuperAdmin and logical security (OTIC).
+        if (! ($viewer->isLogicalSecurity() || $viewer->isSuperAdmin())) {
             $query->where(fn (Builder $q) => $q->where('role', '!=', UserRole::Developer)->orWhere('id', $viewer->id));
         }
 

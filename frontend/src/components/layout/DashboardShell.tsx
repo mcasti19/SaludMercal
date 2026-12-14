@@ -2,6 +2,7 @@
 
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { Header } from "@/components/layout/Header";
+import { ForcePasswordChangeModal } from "@/components/auth/ForcePasswordChangeModal";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useAuthStore } from "@/modules/auth/auth.store";
 import { usePathname, useRouter } from "next/navigation";
@@ -37,6 +38,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const usersModuleBlocked =
     user !== null &&
     user.role !== "SEGURIDAD_LOGICA" &&
+    user.role !== "SUPERADMIN" &&
     (pathname === "/usuarios" || pathname.startsWith("/usuarios/"));
 
   useEffect(() => {
@@ -80,6 +82,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
         <div className="w-8 h-8 border-2 border-blue-500/30 border-t-blue-500 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (user?.mustChangePassword || user?.isPasswordExpired) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+        <ForcePasswordChangeModal />
       </div>
     );
   }

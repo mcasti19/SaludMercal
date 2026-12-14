@@ -55,6 +55,8 @@ export interface AuthUser {
   locationName?: string;
   locationState?: string;
   isHeadquarters?: boolean;
+  mustChangePassword?: boolean;
+  isPasswordExpired?: boolean;
 }
 
 // Beneficiarios Familiares del Paciente
@@ -90,7 +92,7 @@ export interface Paciente {
   departamento: string;
   telefono: string;
   email: string;
-  fechaNacimiento: string; // ISO date string
+  fechaNacimiento: string | null; // ISO date string
   estado: "ACTIVO" | "INACTIVO";
   location?: {
     id: string;
@@ -105,6 +107,7 @@ export interface Paciente {
   /** `directory`: nombre, cédula, nacimiento, cargo, departamento y sede vienen de la nómina y son de solo lectura. */
   fuente?: "directory" | "manual";
   empleoActivo?: boolean | null;
+  lockedFields?: string[];
   cargo?: string;
   grupoSanguineo?: string;
   alergias?: string;

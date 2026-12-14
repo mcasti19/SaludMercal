@@ -145,13 +145,16 @@ class PatientDirectoryService
         return ['status' => self::AVAILABLE, 'record' => $record, 'location' => $location];
     }
 
-    private function import(EmployeeRecord $record, Location $location): Patient
+    /** Creates the local patient snapshot of a directory employee. */
+    public function import(EmployeeRecord $record, Location $location): Patient
     {
         $patient = new Patient([
+            // Link the employee's system account, if one was already created from the directory.
+            'user_id' => User::query()->where('national_id', $record->nationalId)->whereDoesntHave('patient')->value('id'),
             'national_id' => $record->nationalId,
             'first_name' => $record->firstName,
             'last_name' => $record->lastName,
-            'birth_date' => $record->birthDate ?? '1900-01-01',
+            'birth_date' => $record->birthDate,
             'gender' => $record->gender,
             'phone' => $record->phone,
             'email' => $record->email,

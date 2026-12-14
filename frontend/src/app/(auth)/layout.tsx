@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Iniciar Sesión — SERVICIO MEDICO MERCAL C.A.",
+  title: "Iniciar Sesión — SERVICIO MEDICO MERCAL",
   description: "Acceda al Sistema de Gestión de Citas Médicas de Mercal",
 };
 

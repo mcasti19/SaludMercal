@@ -9,6 +9,7 @@ use App\Http\Resources\AppointmentResource;
 use App\Http\Resources\PatientResource;
 use App\Models\Appointment;
 use App\Models\Patient;
+use App\Services\EmployeeDirectory\EmployeeDirectory;
 use App\Services\AppointmentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -105,7 +106,7 @@ class PatientController extends Controller
             ->response()->setStatusCode(201);
     }
 
-    public function update(PatientRequest $request, Patient $patient): PatientResource
+    public function update(PatientRequest $request, Patient $patient, EmployeeDirectory $directory): PatientResource
     {
         $this->authorize('update', $patient);
 
@@ -115,7 +116,7 @@ class PatientController extends Controller
 
         // Identity data imported from the corporate directory is read-only.
         if ($patient->isFromDirectory()) {
-            $data = \Illuminate\Support\Arr::except($data, Patient::DIRECTORY_FIELDS);
+            $data = \Illuminate\Support\Arr::except($data, $directory->ownedPatientFields());
         }
 
         $beneficiariesData = $data['beneficiaries'] ?? null;

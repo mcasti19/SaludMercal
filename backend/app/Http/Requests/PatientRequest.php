@@ -34,7 +34,7 @@ class PatientRequest extends FormRequest
             'national_id' => [$required, 'string', 'regex:'.self::NATIONAL_ID_REGEX, Rule::unique('patients', 'national_id')->ignore($patient)],
             'first_name' => [$required, 'string', 'max:100'],
             'last_name' => [$required, 'string', 'max:100'],
-            'birth_date' => [$required, 'date', 'before:today', 'after:1900-01-01'],
+            'birth_date' => ['nullable', 'date', 'before:today', 'after:1900-01-01'],
             'gender' => ['nullable', Rule::enum(Gender::class)],
             'phone' => ['nullable', 'string', 'max:30'],
             'email' => ['nullable', 'email:rfc', 'max:255'],

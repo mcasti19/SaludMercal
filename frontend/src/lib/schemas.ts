@@ -26,7 +26,7 @@ export const pacienteSchema = z.object({
     .min(1, "El teléfono es obligatorio")
     .regex(/^0\d{3}-\d{7}$/, "Formato válido: 0414-1234567"),
   email: z.string().email("Ingrese un email válido"),
-  fechaNacimiento: z.string().min(1, "La fecha de nacimiento es obligatoria"),
+  fechaNacimiento: z.string().optional().or(z.literal("")),
   estado: z.enum(["ACTIVO", "INACTIVO"]),
   grupoSanguineo: z.string().optional(),
   alergias: z.string().optional(),

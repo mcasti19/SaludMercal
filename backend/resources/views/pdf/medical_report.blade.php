@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Informe Médico - SERVICIO MEDICO MERCAL C.A.</title>
+    <title>Informe Médico - SERVICIO MEDICO MERCAL.</title>
     <style>
         @page {
             margin: 20mm 18mm 18mm 18mm;
@@ -224,7 +224,7 @@
                 <div class="signature-title">DR(A). {{ strtoupper($doctor->first_name . ' ' . $doctor->last_name) }}</div>
                 <div class="signature-sub">
                     Especialista en {{ $appointment->specialty?->name ?? $doctor->specialty?->name ?? 'Medicina Ocupacional' }}<br>
-                    SERVICIO MEDICO MERCAL C.A.
+                    SERVICIO MEDICO MERCAL.
                 </div>
             </td>
             <td class="signature-cell">
@@ -244,7 +244,7 @@
     </div>
 
     <div class="footer">
-        Mercados de Alimentos C.A. (MERCAL) · SERVICIO MEDICO MERCAL C.A.
+        Mercados de Alimentos C.A. (MERCAL) · SERVICIO MEDICO MERCAL.
     </div>
 </body>
 </html>

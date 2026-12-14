@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\ServiceCommissionController;
 use App\Http\Controllers\Api\V1\SpecialtyController;
 use App\Http\Controllers\Api\V1\UserController;
+use App\Http\Controllers\Api\V1\UserDirectoryController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -39,6 +40,7 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware(['password.changed', 'developer.readonly', 'emergency.audit'])->group(function () {
 
+            Route::post('users/directory-lookup', [UserDirectoryController::class, 'lookup'])->middleware('throttle:directory');
             Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword']);
             Route::apiResource('users', UserController::class);
             Route::get('audit-logs', [AuditLogController::class, 'index']);

@@ -84,7 +84,7 @@ return [
             ]) : [],
         ],
 
-        // Corporate employee directory (read-only). See config/employee_directory.php.
+        // Corporate employee directory (read-only view, employee data only). See config/employee_directory.php.
         'central' => [
             'driver' => env('DB_CENTRAL_DRIVER', 'pgsql'),
             'host' => env('DB_CENTRAL_HOST', '127.0.0.1'),

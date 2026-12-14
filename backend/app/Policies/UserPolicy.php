@@ -17,8 +17,8 @@ class UserPolicy
             return false;
         }
 
-        // SuperAdmin accounts are never exposed in user listings or details.
-        if ($target->isSuperAdmin()) {
+        // SuperAdmin accounts are never exposed to any other user (including logical security).
+        if ($target->isSuperAdmin() && ! $user->isSuperAdmin()) {
             return false;
         }
 
@@ -36,22 +36,22 @@ class UserPolicy
             return false;
         }
 
-        // Anti-escalation: SuperAdmin accounts cannot be modified from user management.
-        if ($target->isSuperAdmin()) {
+        // Anti-escalation: SuperAdmin accounts cannot be modified by any other role.
+        if ($target->isSuperAdmin() && ! $user->isSuperAdmin()) {
             return false;
         }
 
         return true;
     }
 
-    /** Logical security manages deletions, never allowing self-delete or SuperAdmin/Developer removal. */
+    /** Manages deletions, never allowing self-delete, Developer removal, or SuperAdmin removal by others. */
     public function delete(User $user, User $target): bool
     {
         if (! $user->canManageUsers() || $user->is($target)) {
             return false;
         }
 
-        if ($target->isSuperAdmin() || $target->isDeveloper()) {
+        if ($target->isDeveloper() || ($target->isSuperAdmin() && ! $user->isSuperAdmin())) {
             return false;
         }
 
