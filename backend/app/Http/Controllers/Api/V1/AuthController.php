@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Resources\UserResource;
+use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,19 @@ class AuthController extends Controller
         );
 
         if (! $user || ! $passwordMatches || ! $user->is_active) {
+            AuditLog::create([
+                'user_id' => $user?->id,
+                'location_id' => $user?->location_id,
+                'event' => 'login_failed',
+                'auditable_type' => User::class,
+                'auditable_id' => $user?->id ?? 0,
+                'new_values' => [
+                    'login' => $login,
+                    'reason' => ! $user ? 'user_not_found' : (! $user->is_active ? 'inactive_user' : 'invalid_credentials'),
+                ],
+                'ip_address' => $request->ip(),
+            ]);
+
             throw ValidationException::withMessages([
                 'login' => ['The provided credentials are incorrect.'],
             ]);
@@ -42,6 +56,19 @@ class AuthController extends Controller
             'last_login_at' => now(),
             'last_login_ip' => $request->ip(),
         ])->saveQuietly();
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'location_id' => $user->location_id,
+            'event' => 'login',
+            'auditable_type' => User::class,
+            'auditable_id' => $user->id,
+            'new_values' => [
+                'login' => $login,
+                'role' => $user->role->value,
+            ],
+            'ip_address' => $request->ip(),
+        ]);
 
         if ($user->isPasswordExpired() && ! $user->must_change_password) {
             $user->forceFill(['must_change_password' => true])->saveQuietly();
@@ -74,7 +101,18 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()->delete();
+        $user = $request->user();
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'location_id' => $user->location_id,
+            'event' => 'logout',
+            'auditable_type' => User::class,
+            'auditable_id' => $user->id,
+            'ip_address' => $request->ip(),
+        ]);
+
+        $user->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Session closed.']);
     }

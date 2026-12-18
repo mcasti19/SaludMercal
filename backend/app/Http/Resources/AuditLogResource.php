@@ -14,6 +14,8 @@ class AuditLogResource extends JsonResource
         return [
             'id' => $this->id,
             'user' => new UserResource($this->whenLoaded('user')),
+            'location_id' => $this->location_id,
+            'location' => new CatalogResource($this->whenLoaded('location')),
             'event' => $this->event,
             'auditable_type' => class_basename($this->auditable_type),
             'auditable_id' => $this->auditable_id,

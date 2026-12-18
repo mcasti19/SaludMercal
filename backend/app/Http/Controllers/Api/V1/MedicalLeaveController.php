@@ -11,6 +11,7 @@ use App\Http\Requests\ReviewMedicalLeaveRequest;
 use App\Http\Requests\StoreMedicalLeaveRequest;
 use App\Http\Resources\MedicalLeaveResource;
 use App\Models\Appointment;
+use App\Models\AuditLog;
 use App\Models\Doctor;
 use App\Models\MedicalLeave;
 use App\Models\Patient;
@@ -113,11 +114,33 @@ class MedicalLeaveController extends Controller
 
         abort_unless($medicalLeave->status === MedicalLeaveStatus::Pending, 409, 'This request was already reviewed.');
 
-        $medicalLeave->update([
-            'status' => $request->validated('status'),
-            'review_notes' => $request->validated('review_notes'),
+        $status = (string) $request->validated('status');
+        $reviewNotes = $request->validated('review_notes');
+        $reviewedAt = now();
+
+        $medicalLeave->forceFill([
+            'status' => $status,
+            'review_notes' => $reviewNotes,
             'reviewed_by' => $request->user()->id,
-            'reviewed_at' => now(),
+            'reviewed_at' => $reviewedAt,
+        ])->saveQuietly();
+
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'location_id' => $medicalLeave->location_id ?? $request->user()->location_id,
+            'event' => $status,
+            'auditable_type' => MedicalLeave::class,
+            'auditable_id' => $medicalLeave->id,
+            'old_values' => [
+                'status' => MedicalLeaveStatus::Pending->value,
+            ],
+            'new_values' => array_filter([
+                'status' => $status,
+                'review_notes' => $reviewNotes,
+                'reviewed_by' => $request->user()->id,
+                'reviewed_at' => $reviewedAt->toIso8601String(),
+            ], fn ($value) => $value !== null),
+            'ip_address' => $request->ip(),
         ]);
 
         return new MedicalLeaveResource($medicalLeave->load(self::RELATIONS));

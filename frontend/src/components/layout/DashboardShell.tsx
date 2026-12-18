@@ -11,6 +11,7 @@ import { useEffect } from "react";
 const DOCTOR_ALLOWED_PREFIXES = ["/citas", "/pacientes", "/reposos"] as const;
 const RECEPTION_ALLOWED_PREFIXES = ["/citas"] as const;
 const ANALYST_ALLOWED_PREFIXES = ["/pacientes"] as const;
+const SECURITY_ALLOWED_PREFIXES = ["/usuarios", "/auditoria"] as const;
 
 function matchesAllowedPrefix(
   pathname: string,
@@ -35,6 +36,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const analystBlocked =
     user?.role === "ANALISTA" &&
     !matchesAllowedPrefix(pathname, ANALYST_ALLOWED_PREFIXES);
+  const securityBlocked =
+    user?.role === "SEGURIDAD_LOGICA" &&
+    !matchesAllowedPrefix(pathname, SECURITY_ALLOWED_PREFIXES);
   const usersModuleBlocked =
     user !== null &&
     user.role !== "SEGURIDAD_LOGICA" &&
@@ -52,7 +56,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       router.replace("/login");
     } else if (user?.role === "EMPLEADO") {
       router.replace("/portal");
-    } else if (user?.role === "SEGURIDAD_LOGICA" && pathname !== "/usuarios") {
+    } else if (securityBlocked) {
       router.replace("/usuarios");
     } else if (doctorBlocked || receptionBlocked) {
       router.replace("/citas");
@@ -70,6 +74,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     doctorBlocked,
     receptionBlocked,
     analystBlocked,
+    securityBlocked,
     usersModuleBlocked,
     flowModuleBlocked,
   ]);
@@ -78,7 +83,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     !isHydrated ||
     !isAuthenticated ||
     user?.role === "EMPLEADO" ||
-    (user?.role === "SEGURIDAD_LOGICA" && pathname !== "/usuarios") ||
+    securityBlocked ||
     doctorBlocked ||
     receptionBlocked ||
     analystBlocked ||

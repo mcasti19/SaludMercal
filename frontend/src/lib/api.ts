@@ -1194,3 +1194,81 @@ export async function apiResetUserPassword(
     body: JSON.stringify({ password }),
   });
 }
+
+// ─── Audit Logs ──────────────────────────────────────────────────────────────
+
+export interface ApiAuditLog {
+  id: number;
+  user: ApiUser | null;
+  location_id: number | null;
+  location: { id: number; name: string; state?: string | null } | null;
+  event: string;
+  auditable_type: string;
+  auditable_id: number;
+  old_values: Record<string, unknown> | null;
+  new_values: Record<string, unknown> | null;
+  ip_address: string | null;
+  created_at: string;
+}
+
+export interface AuditLogPaginationMeta {
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+}
+
+export interface PaginatedAuditLogs {
+  data: ApiAuditLog[];
+  meta: AuditLogPaginationMeta;
+}
+
+export interface AuditLogSummary {
+  total: number;
+  logins: number;
+  failed_logins: number;
+  changes: number;
+  approvals_rejections: number;
+}
+
+export interface AuditLogFilters {
+  page?: number;
+  per_page?: number;
+  search?: string;
+  event?: string;
+  auditable_type?: string;
+  user_id?: number;
+  location_id?: number;
+  date_from?: string;
+  date_to?: string;
+}
+
+function buildAuditQuery(params?: AuditLogFilters): string {
+  const query = new URLSearchParams();
+  if (params?.page) query.set("page", String(params.page));
+  if (params?.per_page) query.set("per_page", String(params.per_page));
+  if (params?.search) query.set("search", params.search);
+  if (params?.event) query.set("event", params.event);
+  if (params?.auditable_type) query.set("auditable_type", params.auditable_type);
+  if (params?.user_id) query.set("user_id", String(params.user_id));
+  if (params?.location_id) query.set("location_id", String(params.location_id));
+  if (params?.date_from) query.set("date_from", params.date_from);
+  if (params?.date_to) query.set("date_to", params.date_to);
+  return query.toString();
+}
+
+export async function apiGetAuditLogs(
+  params?: AuditLogFilters,
+): Promise<PaginatedAuditLogs> {
+  const qs = buildAuditQuery(params);
+  return apiFetch<PaginatedAuditLogs>(`/v1/audit-logs${qs ? `?${qs}` : ""}`);
+}
+
+export async function apiGetAuditLogSummary(
+  params?: Omit<AuditLogFilters, "page" | "per_page" | "event">,
+): Promise<AuditLogSummary> {
+  const qs = buildAuditQuery(params);
+  return apiFetch<AuditLogSummary>(
+    `/v1/audit-logs/summary${qs ? `?${qs}` : ""}`,
+  );
+}

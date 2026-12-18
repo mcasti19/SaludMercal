@@ -22,6 +22,7 @@ import {
   FileBox,
   GitBranch,
   LayoutDashboard,
+  ScrollText,
   ShieldCheck,
   Stethoscope,
   Users,
@@ -47,6 +48,12 @@ export function AppSidebar() {
           href: "/usuarios",
           label: "Gestión de Usuarios",
           icon: ShieldCheck,
+          exact: false,
+        },
+        {
+          href: "/auditoria",
+          label: "Auditoría",
+          icon: ScrollText,
           exact: false,
         },
       ]
@@ -88,6 +95,12 @@ export function AppSidebar() {
                 icon: FileBox,
                 exact: false,
               },
+              {
+                href: "/auditoria",
+                label: "Auditoría",
+                icon: ScrollText,
+                exact: false,
+              },
             ]
           : [
               {
@@ -124,6 +137,12 @@ export function AppSidebar() {
                 href: "/reposos",
                 label: "Reposos",
                 icon: FileBox,
+                exact: false,
+              },
+              {
+                href: "/auditoria",
+                label: "Auditoría",
+                icon: ScrollText,
                 exact: false,
               },
               ...(user?.role === "SUPERADMIN"

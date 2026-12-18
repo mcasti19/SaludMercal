@@ -43,6 +43,7 @@ Route::prefix('v1')->group(function () {
             Route::post('users/directory-lookup', [UserDirectoryController::class, 'lookup'])->middleware('throttle:directory');
             Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword']);
             Route::apiResource('users', UserController::class);
+            Route::get('audit-logs/summary', [AuditLogController::class, 'summary']);
             Route::get('audit-logs', [AuditLogController::class, 'index']);
 
             Route::apiResource('departments', DepartmentController::class);
