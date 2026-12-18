@@ -20,6 +20,7 @@ import {
   BarChart3,
   CalendarClock,
   FileBox,
+  GitBranch,
   LayoutDashboard,
   ShieldCheck,
   Stethoscope,
@@ -131,6 +132,12 @@ export function AppSidebar() {
                       href: "/usuarios",
                       label: "Gestión de Usuarios",
                       icon: ShieldCheck,
+                      exact: false,
+                    },
+                    {
+                      href: "/flujo-sistema",
+                      label: "Flujo del Sistema",
+                      icon: GitBranch,
                       exact: false,
                     },
                   ]

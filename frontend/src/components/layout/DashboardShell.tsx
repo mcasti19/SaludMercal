@@ -40,6 +40,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     user.role !== "SEGURIDAD_LOGICA" &&
     user.role !== "SUPERADMIN" &&
     (pathname === "/usuarios" || pathname.startsWith("/usuarios/"));
+  const flowModuleBlocked =
+    user !== null &&
+    user.role !== "SUPERADMIN" &&
+    (pathname === "/flujo-sistema" || pathname.startsWith("/flujo-sistema/"));
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -54,7 +58,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       router.replace("/citas");
     } else if (analystBlocked) {
       router.replace("/pacientes");
-    } else if (usersModuleBlocked) {
+    } else if (usersModuleBlocked || flowModuleBlocked) {
       router.replace("/");
     }
   }, [
@@ -67,6 +71,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     receptionBlocked,
     analystBlocked,
     usersModuleBlocked,
+    flowModuleBlocked,
   ]);
 
   if (
@@ -77,7 +82,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     doctorBlocked ||
     receptionBlocked ||
     analystBlocked ||
-    usersModuleBlocked
+    usersModuleBlocked ||
+    flowModuleBlocked
   ) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
